@@ -28,6 +28,8 @@ class StateGlobal {
   final updateUrl = ''.obs;
   // KuBIT: version of the newer KuBIT Remote offered by KuBIT Assist.
   final updateVersion = ''.obs;
+  // KuBIT: the client can download, verify and install that version itself (Windows, hash + size known).
+  final updateSelf = false.obs;
 
   String _inputSource = '';
 

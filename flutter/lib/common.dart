@@ -4126,6 +4126,7 @@ void checkUpdate() {
         if (evt['version'] is String) {
           stateGlobal.updateVersion.value = evt['version'];
         }
+        stateGlobal.updateSelf.value = evt['self_update'] == 'Y';
         if (evt['url'] is String) {
           stateGlobal.updateUrl.value = evt['url'];
         }

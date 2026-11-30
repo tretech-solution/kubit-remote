@@ -69,6 +69,29 @@ Future<void> handleUpdate(String releasePageUrl) async {
   });
 }
 
+/// KuBIT: the MSI from KuBIT Assist is already verified on the Rust side (hash + size from client-version),
+/// so skip the GitHub release metadata step and go straight to download -> verify -> install.
+void handleKubitUpdate(String downloadUrl) {
+  SimpleWrapper downloadId = SimpleWrapper('');
+  SimpleWrapper<VoidCallback> onCanceled = SimpleWrapper(() {});
+  gFFI.dialogManager.dismissAll();
+  gFFI.dialogManager.show((setState, close, context) {
+    return CustomAlertDialog(
+        title: Text(translate('Downloading {$appName}')),
+        content: UpdateProgress(downloadUrl, downloadUrl, downloadId, onCanceled)
+            .marginSymmetric(horizontal: 8)
+            .paddingOnly(top: 12),
+        actions: [
+          dialogButton('Cancel', onPressed: () async {
+            onCanceled.value();
+            await bind.mainSetCommon(
+                key: 'cancel-downloader', value: downloadId.value);
+            close();
+          }, isOutline: true),
+        ]);
+  });
+}
+
 Future<T?> waitForUpdateVerification<T extends Object>(
   Future<T> verification,
   Future<void> dialogClosed,

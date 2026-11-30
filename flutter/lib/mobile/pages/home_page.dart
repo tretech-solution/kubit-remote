@@ -150,7 +150,8 @@ class HomePageState extends State<HomePage> {
         ],
       );
     }
-    return Text(bind.mainGetAppNameSync());
+    // KuBIT: shown as "KuBIT Remote" (the app name keeps its hyphen for paths and ids).
+    return Text(bind.mainGetAppNameSync().replaceAll('-', ' '));
   }
 }
 

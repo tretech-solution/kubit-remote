@@ -88,6 +88,45 @@ pub fn verified_update_artifact_for_release_page_url(
     Ok(artifact)
 }
 
+/// KuBIT: the newest KuBIT Remote MSI announced by KuBIT Assist (`/api/kubit/client-version`, fetched over HTTPS
+/// from our api-server) becomes the verified artifact, so the stock download/verify/install path can use it.
+#[cfg(target_os = "windows")]
+pub fn set_kubit_update_artifact(version: &str, url: &str, size: u64, sha256: &str) {
+    *VERIFIED_UPDATE_ARTIFACT.lock().unwrap() = Some(VerifiedUpdateArtifact {
+        version: version.to_owned(),
+        url: url.to_owned(),
+        size,
+        sha256: sha256.to_owned(),
+    });
+}
+
+/// KuBIT: only the exact URL of the KuBIT-verified artifact, a plain HTTPS file link of a custom client.
+fn kubit_update_download_file(url: &str) -> Option<PathBuf> {
+    if !crate::is_custom_client() {
+        return None;
+    }
+    let is_verified = VERIFIED_UPDATE_ARTIFACT
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|artifact| artifact.url == url);
+    let parsed = url::Url::parse(url).ok()?;
+    if !is_verified
+        || parsed.scheme() != "https"
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return None;
+    }
+    let filename = parsed.path_segments()?.last()?.to_owned();
+    if !is_plain_update_filename(&filename) {
+        return None;
+    }
+    Some(std::env::temp_dir().join(filename))
+}
+
 pub fn verified_update_artifact_for_download_url(
     download_url: &str,
 ) -> ResultType<VerifiedUpdateArtifact> {
@@ -155,6 +194,9 @@ fn read_limited_response_bytes<R: Read>(
 }
 
 pub fn get_update_download_file_from_url(url: &str) -> Option<PathBuf> {
+    if let Some(file) = kubit_update_download_file(url) {
+        return Some(file);
+    }
     let parsed = url::Url::parse(url).ok()?;
     // Check the raw prefix before Url normalizes default ports.
     if !url.starts_with("https://github.com/")

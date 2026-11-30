@@ -181,6 +181,19 @@ jobs:
           } | ConvertTo-Json -Compress
           python preprocess.py --arp -d ../../rustdesk --app-name $env:APP_NAME -m KuBIT --custom-arp $arp
           if ($LASTEXITCODE -ne 0) { throw "preprocess.py failed" }
+          # Shortcuts and the Start menu folder say "KuBIT Remote". The product/app name stays KuBIT-Remote
+          # (install folder, exe, service, registry, printer, upgrades).
+          $display = $env:APP_NAME -replace '-', ' '
+          foreach ($wxl in Get-ChildItem ./Package/Language/*.wxl) {
+            $c = [IO.File]::ReadAllText($wxl.FullName)
+            $c = [regex]::Replace($c, '(<String Id="SC_Client[^"]*" Value="[^"]*?)' + [regex]::Escape($env:APP_NAME), ('$1' + $display))
+            [IO.File]::WriteAllText($wxl.FullName, $c, (New-Object System.Text.UTF8Encoding($true)))
+          }
+          $folders = (Resolve-Path './Package/Components/Folders.wxs').Path
+          $f = [IO.File]::ReadAllText($folders).Replace('<Directory Id="App.StartMenu" Name="$(var.Product)" />', "<Directory Id=`"App.StartMenu`" Name=`"$display`" />")
+          [IO.File]::WriteAllText($folders, $f, (New-Object System.Text.UTF8Encoding($true)))
+          Select-String -Path ./Package/Language/Package.en-us.wxl -Pattern 'SC_Client' | ForEach-Object { $_.Line.Trim() }
+          if (-not (Select-String -Path $folders -SimpleMatch "Name=`"$display`"" -Quiet)) { throw "Start menu folder rename failed" }
           nuget restore msi.sln
           msbuild msi.sln -p:Configuration=Release -p:Platform=x64 /p:TargetVersion=Windows10
           $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1

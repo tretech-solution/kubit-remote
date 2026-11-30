@@ -1283,12 +1283,25 @@ async fn kubit_check_software_update() -> ResultType<()> {
         clear_software_update_url();
         return Ok(());
     }
+    // KuBIT: hash + size let the client download, verify and install the MSI itself ("Update now").
+    let sha256 = body["sha256"].as_str().unwrap_or_default().to_ascii_lowercase();
+    let size = body["sizeBytes"].as_u64().unwrap_or(0);
+    let can_self_update = cfg!(target_os = "windows")
+        && sha256.len() == 64
+        && sha256.bytes().all(|b| b.is_ascii_hexdigit())
+        && size > 0;
+    #[cfg(target_os = "windows")]
+    if can_self_update {
+        crate::updater::set_kubit_update_artifact(&version, &download, size, &sha256);
+    }
     #[cfg(feature = "flutter")]
     {
+        let self_update = if can_self_update { "Y" } else { "N" }.to_owned();
         let mut m = HashMap::new();
         m.insert("name", "check_software_update_finish");
         m.insert("url", &download);
         m.insert("version", &version);
+        m.insert("self_update", &self_update);
         if let Ok(data) = serde_json::to_string(&m) {
             let _ = crate::flutter::push_global_event(crate::flutter::APP_TYPE_MAIN, data);
         }
@@ -1300,6 +1313,13 @@ async fn kubit_check_software_update() -> ResultType<()> {
 #[inline]
 pub fn get_app_name() -> String {
     hbb_common::config::APP_NAME.read().unwrap().clone()
+}
+
+/// KuBIT: name shown to people ("KuBIT-Remote" -> "KuBIT Remote"). The app name itself stays as is: it is used in
+/// paths, the registry, the service, the exe and the main-window lookup.
+#[inline]
+pub fn get_app_display_name() -> String {
+    get_app_name().replace('-', " ")
 }
 
 #[inline]

@@ -8,6 +8,8 @@ pub use artifact::{
     current_update_artifact_query, get_update_download_file_from_url,
     verified_update_artifact_for_download_url, verified_update_artifact_for_release_page_url,
 };
+#[cfg(target_os = "windows")]
+pub use artifact::set_kubit_update_artifact;
 use base::config::keys;
 use download::ensure_verified_update_artifact;
 pub(crate) use download::remove_update_file;
