@@ -104,10 +104,12 @@ fn verified_msi_install_commands(msi: &Path, quiet: bool) -> ResultType<String> 
     let source = path_for_cmd_environment(msi)?;
     // KuBIT: basic UI (progress only). The full UI stops at "files in use" because the running app waits for
     // msiexec; without it the MSI's TerminateProcesses closes the app and LaunchAppTray starts it again.
+    // MSIRESTARTMANAGERCONTROL=Disable: even with /qb, Restart Manager saw the running app and the service and
+    // asked "a reboot will be required" (PO 2026-12-06, 1.5.3.16 -> .17). The MSI closes them itself.
     let quiet_args = if quiet {
         " /qn LAUNCH_TRAY_APP=N"
     } else if crate::is_custom_client() {
-        " /qb"
+        " /qb MSIRESTARTMANAGERCONTROL=Disable"
     } else {
         ""
     };
