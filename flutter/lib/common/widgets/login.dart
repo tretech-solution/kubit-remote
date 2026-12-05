@@ -11,6 +11,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../common.dart';
+import '../../consts.dart';
 import './dialog.dart';
 import './oidc_auth_status.dart';
 
@@ -691,6 +692,18 @@ class LoginWidgetUserPass extends StatelessWidget {
                     )),
               ),
             ])),
+            // KuBIT Remote (Phase 21.D): new companies sign up on the website, then log in here.
+            const SizedBox(height: 8.0),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(translate('No account yet?'),
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
+              TextButton(
+                onPressed: () => launchUrl(Uri.parse(kKubitSignUpUrl),
+                    mode: LaunchMode.externalApplication),
+                child: Text(translate('Create account'),
+                    style: TextStyle(fontSize: 13)),
+              ),
+            ]),
           ],
         ));
   }
