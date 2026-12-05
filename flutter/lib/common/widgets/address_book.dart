@@ -40,9 +40,40 @@ class _AddressBookState extends State<AddressBook> {
   @override
   Widget build(BuildContext context) => Obx(() {
         if (!gFFI.userModel.isLogin) {
+          // KuBIT Remote: say why to sign in, not just a lone "Login" button.
           return Center(
-              child: ElevatedButton(
-                  onPressed: loginDialog, child: Text(translate("Login"))));
+              child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.contacts_outlined,
+                  size: 40, color: Theme.of(context).hintColor),
+              const SizedBox(height: 12),
+              Text(translate('kubit-ab-login-title'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(translate('kubit-ab-login-tip'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 13, color: Theme.of(context).hintColor)),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                  onPressed: loginDialog, child: Text(translate('Sign in'))),
+              const SizedBox(height: 4),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(translate('No account yet?'),
+                    style: TextStyle(
+                        fontSize: 13, color: Theme.of(context).hintColor)),
+                TextButton(
+                  onPressed: () => launchUrlString(kKubitSignUpUrl,
+                      mode: LaunchMode.externalApplication),
+                  child: Text(translate('Create account'),
+                      style: const TextStyle(fontSize: 13)),
+                ),
+              ]),
+            ]),
+          ));
         } else if (gFFI.userModel.networkError.isNotEmpty) {
           return netWorkErrorWidget();
         } else {

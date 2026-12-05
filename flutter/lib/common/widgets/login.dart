@@ -116,10 +116,18 @@ class ButtonOP extends StatelessWidget {
       Container(
         height: height,
         width: 200,
+        // KuBIT Remote: Google's own button style (white, grey border, dark text) instead of a generated colour.
         child: Obx(() => ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-            ).copyWith(elevation: ButtonStyleButton.allOrNull(0.0)),
+            style: (branding.iconKey == 'google'
+                    ? ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF1F1F1F),
+                        side: const BorderSide(color: Color(0xFF747775)),
+                      )
+                    : ElevatedButton.styleFrom(
+                        backgroundColor: primaryColor,
+                      ))
+                .copyWith(elevation: ButtonStyleButton.allOrNull(0.0)),
             onPressed:
                 curOP.value == 'rustdesk' || !canStartAuth() ? null : onTap,
             child: Row(
@@ -658,11 +666,12 @@ class LoginWidgetUserPass extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const SizedBox(height: 8.0),
+            // KuBIT Remote: accounts sign in with their email address.
             DialogTextField(
-                title: translate(DialogTextField.kUsernameTitle),
+                title: translate('Email'),
                 controller: username,
                 focusNode: userFocusNode,
-                prefixIcon: DialogTextField.kUsernameIcon,
+                prefixIcon: const Icon(Icons.mail_outline),
                 errorText: usernameMsg),
             PasswordWidget(
               controller: pass,
@@ -670,9 +679,18 @@ class LoginWidgetUserPass extends StatelessWidget {
               reRequestFocus: true,
               errorText: passMsg,
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => launchUrl(Uri.parse(kKubitForgotPasswordUrl),
+                    mode: LaunchMode.externalApplication),
+                child: Text(translate('Forgot password?'),
+                    style: TextStyle(fontSize: 13)),
+              ),
+            ),
             // NOT use Offstage to wrap LinearProgressIndicator
             if (isInProgress) const LinearProgressIndicator(),
-            const SizedBox(height: 12.0),
+            const SizedBox(height: 4.0),
             FittedBox(
                 child:
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -681,7 +699,7 @@ class LoginWidgetUserPass extends StatelessWidget {
                 width: 200,
                 child: Obx(() => ElevatedButton(
                       child: Text(
-                        translate('Login'),
+                        translate('Sign in'),
                         style: TextStyle(fontSize: 16),
                       ),
                       onPressed: curOP.value.isEmpty && !isInProgress
@@ -842,7 +860,7 @@ Future<bool?> _openLoginDialog() async {
       }
       // validate
       if (username.text.isEmpty) {
-        setState(() => usernameMsg = translate('Username missed'));
+        setState(() => usernameMsg = translate('Enter your email'));
         return;
       }
       if (password.text.isEmpty) {
@@ -950,7 +968,7 @@ Future<bool?> _openLoginDialog() async {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          translate('Login'),
+          translate('Sign in to KuBIT Remote'),
         ).marginOnly(top: MyTheme.dialogPadding),
         MouseRegion(
           onEnter: (_) => setState(() => isCloseHovered = true),
@@ -985,6 +1003,15 @@ Future<bool?> _openLoginDialog() async {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // KuBIT Remote: say what the account is for.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              translate('kubit-login-tip'),
+              style: TextStyle(
+                  fontSize: 13, color: Theme.of(context).hintColor),
+            ),
+          ),
           const SizedBox(
             height: 8.0,
           ),

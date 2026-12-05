@@ -728,6 +728,7 @@ const String kKubitWebsiteUrl = 'https://tretechsolution.com';
 const String kKubitPrivacyUrl = 'https://kubitremote.com/privacy';
 // Phase 21.D: self sign-up lives on the website; the login dialog links to it.
 const String kKubitSignUpUrl = 'https://kubitremote.com/signup';
+const String kKubitForgotPasswordUrl = 'https://app.kubitremote.com/forgot-password';
 const String kKubitLicenceUrl =
     'https://github.com/tretech-solution/kubit-remote/blob/kubit/main/LICENCE';
 const String kKubitSourceUrl = 'https://github.com/tretech-solution/kubit-remote';

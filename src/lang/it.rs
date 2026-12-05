@@ -826,5 +826,15 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("install-directory-not-empty-tip", "La cartella selezionata non è vuota. L'installazione potrebbe eliminare i dati esistenti. Valuta la possibilità di scegliere una cartella diversa."),
         ("Request approval", "Richiedi approvazione"),
         ("Forever", "Per sempre"),
+        ("Email", "Email"),
+        ("Forgot password?", "Password dimenticata?"),
+        ("Sign in", "Accedi"),
+        ("Enter your email", "Inserisci la tua email"),
+        ("Sign in to KuBIT Remote", "Accedi a KuBIT Remote"),
+        ("No account yet?", "Non hai un account?"),
+        ("Create account", "Crea account"),
+        ("kubit-login-tip", "Accedi con il tuo account KuBIT Remote per vedere i PC della tua azienda."),
+        ("kubit-ab-login-title", "I PC della tua azienda in un unico posto"),
+        ("kubit-ab-login-tip", "Accedi con il tuo account KuBIT Remote per vedere la rubrica condivisa della tua azienda."),
     ].iter().cloned().collect();
 }
