@@ -42,7 +42,9 @@ class PeerTabModel with ChangeNotifier {
     true,
     !isWeb && bind.mainGetLocalOption(key: "disable-discovery-panel") != "Y",
     !(bind.isDisableAb() || bind.isDisableAccount()),
-    !(bind.isDisableGroupPanel() || bind.isDisableAccount()),
+    // KuBIT Remote: no "Accessible devices" tab. It is a RustDesk Pro list the KuBIT server always answers empty;
+    // a company's PCs are in its shared address book (PO 2026-12-05).
+    false,
   ]);
   final List<bool> _isVisible = List.filled(maxTabCount, true, growable: false);
   List<bool> get isVisibleEnabled => () {
