@@ -1250,7 +1250,9 @@ pub(crate) fn kubit_is_newer(remote: &str, local: &str) -> bool {
 #[tokio::main(flavor = "current_thread")]
 async fn kubit_check_software_update() -> ResultType<()> {
     let api = crate::ui_interface::get_api_server();
-    if api.is_empty() {
+    // client-version only announces the Windows MSI (and macOS builds number their own runs: 1.5.3.1 < 1.5.3.19),
+    // so on any other platform it would offer the Windows installer. No update notice there until it has its own.
+    if api.is_empty() || !cfg!(target_os = "windows") {
         clear_software_update_url();
         return Ok(());
     }
