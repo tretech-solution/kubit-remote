@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+  <!-- KuBIT Remote app icon, vector master (redrawn from res/icon.png): navy tile, white KuBIT mark in a frame,
+       cyan "remote" badge with two arrows. Render any size from this file. -->
+  <defs>
+    <radialGradient id="tile" cx="58" cy="34" r="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4a70a6"/>
+      <stop offset="0.42" stop-color="#1f4c89"/>
+      <stop offset="1" stop-color="#0f3064"/>
+    </radialGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2cc3ec"/>
+      <stop offset="1" stop-color="#079bd2"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#tile)"/>
+  <!-- frame -->
+  <rect x="51" y="49" width="130" height="129.5" fill="none" stroke="#fff" stroke-width="10"/>
+  <!-- K: upper bar (runs into the frame's top edge) and lower bar -->
+  <polygon points="96.7,79 122.4,53.5 158.4,53.5 115,96.7" fill="#fff"/>
+  <polygon points="70,105 88.3,87.3 150,148.3 131.7,166.7" fill="#fff"/>
+  <!-- badge: dark halo, cyan disc, arrows -->
+  <circle cx="192.7" cy="192.7" r="49" fill="#0f2c5c"/>
+  <circle cx="192.7" cy="192.7" r="42" fill="url(#badge)"/>
+  <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M168 181 H215.5"/>
+    <path d="M205.5 171 L215.5 181 L205.5 191"/>
+    <path d="M217.5 203 H170"/>
+    <path d="M180 193 L170 203 L180 213"/>
+  </g>
+</svg>
