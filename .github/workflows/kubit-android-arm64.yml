@@ -186,3 +186,25 @@ jobs:
           name: kubit-remote-android-arm64
           path: SignOutput
           if-no-files-found: error
+
+      # Sends this build to the KuBIT server's incoming folder (/srv/kubit-incoming/android-arm64-<version>/). Not published:
+      # it reaches customers only when the PO says so. The key (secret KUBIT_DEPLOY_KEY) can do nothing else on the
+      # server; without the secret this step only warns.
+      - name: Deliver to the KuBIT server (incoming, not published)
+        env:
+          KUBIT_DEPLOY_KEY: ${{ secrets.KUBIT_DEPLOY_KEY }}
+          KUBIT_SERVER: 46.224.207.224
+          KUBIT_SERVER_HOST_KEY: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFhagns2rqdoI0g+bKCwEURYgd2efFbslK2qT3RaTRw+"
+          KUBIT_DELIVERY_NAME: android-arm64-${{ env.VERSION }}.${{ github.run_number }}
+        run: |
+          if [ -z "$KUBIT_DEPLOY_KEY" ]; then
+            echo "::warning::KUBIT_DEPLOY_KEY is not set; the build is only in the workflow artifacts."
+            exit 0
+          fi
+          dir=$(mktemp -d)
+          printf '%s\n' "$KUBIT_DEPLOY_KEY" | tr -d '\r' > "$dir/key" && chmod 600 "$dir/key"
+          echo "$KUBIT_SERVER $KUBIT_SERVER_HOST_KEY" > "$dir/known_hosts"
+          tar -C SignOutput -cf - $(cd SignOutput && ls -1) | ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            "kubit-upload@$KUBIT_SERVER" "$KUBIT_DELIVERY_NAME"
+          rm -rf "$dir"
