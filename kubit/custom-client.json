@@ -11,6 +11,7 @@
     "hide-powered-by-me": "Y"
   },
   "default-settings": {
+    "view-style": "adaptive",
     "verification-method": "use-both-passwords",
     "approve-mode": "password",
     "lock-after-session-end": "Y"

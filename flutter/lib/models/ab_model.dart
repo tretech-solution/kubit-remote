@@ -111,22 +111,28 @@ class AbModel {
   }
 
 // #region ab
+  Completer<void>? _pendingPull;
+
   /// Pulls the address book data from the server.
   ///
   /// If `force` is `ForcePullAb.listAndCurrent`, the function will pull the list of address books, current address book, and try initialize personal address book.
   /// If `force` is `ForcePullAb.current`, the function will only pull the current address book.
   /// If `quiet` is true, the function will not display any notifications or errors.
-  var _pulling = false;
   Future<void> pullAb(
       {required ForcePullAb? force, required bool quiet}) async {
     if (bind.isDisableAb()) return;
     if (!gFFI.userModel.isLogin) return;
     if (gFFI.userModel.networkError.isNotEmpty) return;
-    if (_pulling) return;
+    final pending = _pendingPull;
+    if (pending != null) {
+      await pending.future;
+      return;
+    }
     if (force == null && _pulledOnce) {
       return;
     }
-    _pulling = true;
+    final completion = Completer<void>();
+    _pendingPull = completion;
     if (!quiet) {
       _listPullError.value = '';
       current.pullError.value = '';
@@ -135,8 +141,9 @@ class AbModel {
       await _pullAb(force: force, quiet: quiet);
       _refreshTab();
     } catch (_) {}
-    _pulling = false;
     _pulledOnce = true;
+    _pendingPull = null;
+    completion.complete();
   }
 
   Future<void> _pullAb(
@@ -1017,6 +1024,7 @@ class LegacyAb extends BaseAb {
       statusCode = resp.statusCode;
       if (resp.body.toLowerCase() == "null") {
         // normal reply, empty ab return null
+        ret = resp.statusCode == 200;
         tags.clear();
         tagColors.clear();
         peers.clear();

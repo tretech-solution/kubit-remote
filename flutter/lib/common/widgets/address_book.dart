@@ -28,6 +28,37 @@ class AddressBook extends StatefulWidget {
   final EdgeInsets? menuPadding;
   const AddressBook({Key? key, this.menuPadding}) : super(key: key);
 
+  static Future<void> addFromConnectionPage(String remoteId) async {
+    if (!gFFI.userModel.isLogin) {
+      await loginDialog();
+      if (!gFFI.userModel.isLogin) return;
+    }
+    final model = gFFI.abModel;
+    if (!model.current.initialized) {
+      var cancelled = false;
+      final loading = gFFI.dialogManager.showLoading(translate('Waiting'),
+          onCancel: () => cancelled = true);
+      try {
+        await model.pullAb(force: ForcePullAb.current, quiet: false);
+      } finally {
+        gFFI.dialogManager.dismissByTag(loading);
+      }
+      if (cancelled || !gFFI.userModel.isLogin) return;
+    }
+    if (!model.current.initialized) {
+      showToast(model.abPullError.value.isEmpty
+          ? translate('pull_ab_failed_tip')
+          : model.abPullError.value);
+      return;
+    }
+    if (!model.current.canWrite()) {
+      final name = model.translatedName(model.currentName.value);
+      showToast('$name – ${translate("Read-only")}');
+      return;
+    }
+    _AddressBookState.addIdToCurrentAb(initialId: remoteId);
+  }
+
   @override
   State<StatefulWidget> createState() {
     return _AddressBookState();
@@ -488,13 +519,13 @@ class _AddressBookState extends State<AddressBook> {
     );
   }
 
-  void addIdToCurrentAb() async {
+  static void addIdToCurrentAb({String initialId = ''}) {
     if (gFFI.abModel.isCurrentAbFull(true)) {
       return;
     }
     var isInProgress = false;
     var passwordVisible = false;
-    IDTextEditingController idController = IDTextEditingController(text: '');
+    final idController = IDTextEditingController(text: formatID(initialId));
     TextEditingController aliasController = TextEditingController(text: '');
     TextEditingController passwordController = TextEditingController(text: '');
     TextEditingController noteController = TextEditingController(text: '');
@@ -512,7 +543,11 @@ class _AddressBookState extends State<AddressBook> {
         });
         String id = idController.id;
         if (id.isEmpty) {
-          // pass
+          setState(() {
+            isInProgress = false;
+            errorMsg = translate('Enter Remote ID');
+          });
+          return;
         } else {
           if (gFFI.abModel.idContainByCurrent(id)) {
             setState(() {
