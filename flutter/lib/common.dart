@@ -4127,6 +4127,9 @@ void checkUpdate() {
           stateGlobal.updateVersion.value = evt['version'];
         }
         stateGlobal.updateSelf.value = evt['self_update'] == 'Y';
+        if (evt['checked'] == 'Y') {
+          stateGlobal.updateChecked.value = true;
+        }
         if (evt['url'] is String) {
           stateGlobal.updateUrl.value = evt['url'];
         }

@@ -833,6 +833,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Sign in to KuBIT Remote", "Accedi a KuBIT Remote"),
         ("No account yet?", "Non hai un account?"),
         ("Create account", "Crea account"),
+        ("kubit-update-available", "Nuova versione disponibile"),
+        ("kubit-up-to-date", "La tua versione è aggiornata"),
         ("kubit-login-tip", "Accedi con il tuo account KuBIT Remote per vedere i PC della tua azienda."),
         ("kubit-ab-login-title", "I PC della tua azienda in un unico posto"),
         ("kubit-ab-login-tip", "Accedi con il tuo account KuBIT Remote per vedere la rubrica condivisa della tua azienda."),

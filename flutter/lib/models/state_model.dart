@@ -30,6 +30,8 @@ class StateGlobal {
   final updateVersion = ''.obs;
   // KuBIT: the client can download, verify and install that version itself (Windows, hash + size known).
   final updateSelf = false.obs;
+  // KuBIT: a check against KuBIT Assist answered (Windows), so "up to date" can be said.
+  final updateChecked = false.obs;
 
   String _inputSource = '';
 

@@ -21,6 +21,7 @@ import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
+import '../../desktop/widgets/update_progress.dart';
 
 class OnlineStatusWidget extends StatefulWidget {
   const OnlineStatusWidget({Key? key, this.onSvcStatusChanged})
@@ -37,6 +38,8 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
   final _svcStopped = Get.find<RxBool>(tag: 'stop-service');
   final _svcIsUsingPublicServer = true.obs;
   Timer? _updateTimer;
+  // KuBIT: this build's full version (1.5.3.N), for the status bar.
+  final Future<String> _kubitVersion = bind.mainGetVersion();
 
   double get em => 14.0;
   double? get height => bind.isIncomingOnly() ? null : em * 3;
@@ -135,6 +138,10 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
             // ready && public
             // No need to show the guide if is custom client.
             if (!isIncomingOnly) setupServerWidget(),
+            if (!isIncomingOnly && bind.isCustomClient()) ...[
+              const Spacer(),
+              kubitVersionWidget(),
+            ],
           ],
         );
 
@@ -152,6 +159,68 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
             )
           : basicWidget()),
     ).paddingOnly(right: isIncomingOnly ? 8 : 0);
+  }
+
+  /// KuBIT (PO 2026-12-07, like TeamViewer): "Your version is up to date" with the version on hover, or the newer
+  /// version as a link that updates (Windows, installed) or downloads it.
+  Widget kubitVersionWidget() {
+    final url = stateGlobal.updateUrl.value;
+    if (url.isNotEmpty) {
+      final newVersion = stateGlobal.updateVersion.value;
+      final selfUpdate =
+          isWindows && bind.mainIsInstalled() && stateGlobal.updateSelf.value;
+      return InkWell(
+        onTap: () async {
+          if (selfUpdate) {
+            handleKubitUpdate(url);
+          } else {
+            await launchUrlString(url);
+          }
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.system_update_alt, size: em, color: kColorWarn),
+            const SizedBox(width: 6),
+            Text(
+              newVersion.isEmpty
+                  ? translate('kubit-update-available')
+                  : '${translate('kubit-update-available')} ($newVersion)',
+              style: TextStyle(
+                  fontSize: em - 1,
+                  color: kColorWarn,
+                  decoration: TextDecoration.underline),
+            ),
+          ],
+        ),
+      ).marginOnly(right: em);
+    }
+    final checked = stateGlobal.updateChecked.value;
+    return FutureBuilder<String>(
+      future: _kubitVersion,
+      builder: (context, snapshot) {
+        final version = snapshot.data ?? '';
+        final text = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (checked) ...[
+              Icon(Icons.check_circle_outline,
+                  size: em, color: Theme.of(context).hintColor),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              checked ? translate('kubit-up-to-date') : 'KuBIT Remote $version',
+              style: TextStyle(
+                  fontSize: em - 1, color: Theme.of(context).hintColor),
+            ),
+          ],
+        );
+        return (checked && version.isNotEmpty
+                ? Tooltip(message: version, child: text)
+                : text)
+            .marginOnly(right: em);
+      },
+    );
   }
 
   _buildConnStatusMsg() {

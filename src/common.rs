@@ -1248,6 +1248,23 @@ pub(crate) fn kubit_is_newer(remote: &str, local: &str) -> bool {
 /// KuBIT: GET <api-server>/api/kubit/client-version -> { version, url } of the newest published KuBIT Remote MSI.
 /// A newer version sets the update URL to that public download link (the home page shows a Download card).
 #[tokio::main(flavor = "current_thread")]
+/// KuBIT: the check worked and nothing newer is published ("Your version is up to date" in the status bar).
+fn kubit_report_up_to_date() {
+    clear_software_update_url();
+    #[cfg(feature = "flutter")]
+    {
+        let mut m = HashMap::new();
+        m.insert("name", "check_software_update_finish");
+        m.insert("url", "");
+        m.insert("version", "");
+        m.insert("self_update", "N");
+        m.insert("checked", "Y");
+        if let Ok(data) = serde_json::to_string(&m) {
+            let _ = crate::flutter::push_global_event(crate::flutter::APP_TYPE_MAIN, data);
+        }
+    }
+}
+
 async fn kubit_check_software_update() -> ResultType<()> {
     let api = crate::ui_interface::get_api_server();
     // client-version only announces the Windows MSI (and macOS builds number their own runs: 1.5.3.1 < 1.5.3.19),
@@ -1274,7 +1291,11 @@ async fn kubit_check_software_update() -> ResultType<()> {
     };
     upsert_tls_cache(tls_url, response.0, false);
     let response = response.1;
-    if response.status().as_u16() == 204 || !response.status().is_success() {
+    if response.status().as_u16() == 204 {
+        kubit_report_up_to_date();
+        return Ok(());
+    }
+    if !response.status().is_success() {
         clear_software_update_url();
         return Ok(());
     }
@@ -1282,7 +1303,7 @@ async fn kubit_check_software_update() -> ResultType<()> {
     let version = body["version"].as_str().unwrap_or_default().to_owned();
     let download = body["url"].as_str().unwrap_or_default().to_owned();
     if !download.starts_with("https://") || !kubit_is_newer(&version, &kubit_full_version()) {
-        clear_software_update_url();
+        kubit_report_up_to_date();
         return Ok(());
     }
     // KuBIT: hash + size let the client download, verify and install the MSI itself ("Update now").
@@ -1304,6 +1325,7 @@ async fn kubit_check_software_update() -> ResultType<()> {
         m.insert("url", &download);
         m.insert("version", &version);
         m.insert("self_update", &self_update);
+        m.insert("checked", "Y");
         if let Ok(data) = serde_json::to_string(&m) {
             let _ = crate::flutter::push_global_event(crate::flutter::APP_TYPE_MAIN, data);
         }
