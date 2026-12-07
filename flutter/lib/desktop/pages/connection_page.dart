@@ -137,8 +137,10 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
             if (!isIncomingOnly) startServiceWidget(),
             // ready && public
             // No need to show the guide if is custom client.
-            if (!isIncomingOnly) setupServerWidget(),
-            // KuBIT: right edge of the status bar (an Expanded, since the public-server hint is Flexible too).
+            // KuBIT: not for the custom client. Even hidden, this Flexible took half the free space, so the version
+            // text below stopped mid-bar instead of at the right edge (PO 2026-12-08).
+            if (!isIncomingOnly && !bind.isCustomClient()) setupServerWidget(),
+            // KuBIT: right edge of the status bar.
             if (!isIncomingOnly && bind.isCustomClient())
               Expanded(
                 child: Align(
