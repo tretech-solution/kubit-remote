@@ -294,6 +294,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("install-directory-not-empty-tip", "The selected folder is not empty. Installation may delete existing data. Consider choosing a different folder."),
         ("kubit-update-available", "A new version is available"),
         ("kubit-up-to-date", "Your version is up to date"),
+        ("kubit-add-this-computer", "Add this computer"),
+        ("kubit-add-remote-computer", "Add remote computer"),
         ("kubit-login-tip", "Sign in with your KuBIT Remote account to see your company's PCs."),
         ("kubit-ab-login-title", "Your company's PCs in one place"),
         ("kubit-ab-login-tip", "Sign in with your KuBIT Remote account to see the shared address book of your company."),

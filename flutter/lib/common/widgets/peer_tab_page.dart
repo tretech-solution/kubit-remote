@@ -235,6 +235,45 @@ class _PeerTabPageState extends State<PeerTabPage>
     );
   }
 
+  /// KuBIT (PO 2026-12-07, like TeamViewer): "+" over the address book with "Add this computer" and "Add remote
+  /// computer". Both open the existing Add ID form (sign-in, loading and write permission are checked there).
+  Widget _kubitAddMenu(BuildContext context) {
+    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+    return PopupMenuButton<String>(
+      tooltip: translate('Add'),
+      padding: EdgeInsets.zero,
+      position: PopupMenuPosition.under,
+      onSelected: (value) async {
+        if (value == 'this') {
+          AddressBook.addFromConnectionPage(await bind.mainGetMyId());
+        } else {
+          AddressBook.addFromConnectionPage('');
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+            value: 'this', child: Text(translate('kubit-add-this-computer'))),
+        PopupMenuItem(
+            value: 'remote',
+            child: Text(translate('kubit-add-remote-computer'))),
+      ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.add, size: 20, color: textColor),
+          Icon(Icons.arrow_drop_down, size: 16, color: textColor),
+        ],
+      ).paddingSymmetric(horizontal: 4, vertical: 2),
+    );
+  }
+
+  bool _showKubitAddMenu(PeerTabModel model) =>
+      bind.isCustomClient() &&
+      model.currentTab == PeerTabIndex.ab.index &&
+      !bind.isDisableAb() &&
+      !bind.isDisableAccount() &&
+      (!gFFI.userModel.isLogin || gFFI.abModel.current.canWrite());
+
   Widget _createPeerViewTypeSwitch(BuildContext context) {
     return PeerViewDropdown();
   }
@@ -576,6 +615,10 @@ class _PeerTabPageState extends State<PeerTabPage>
     final model = Provider.of<PeerTabModel>(context);
     return [
       const PeerSearchBar().marginOnly(right: 13),
+      Offstage(
+        offstage: !_showKubitAddMenu(model),
+        child: _kubitAddMenu(context).marginOnly(right: 6),
+      ),
       _createRefresh(
           index: PeerTabIndex.ab, loading: gFFI.abModel.currentAbLoading),
       _createRefresh(
@@ -647,6 +690,7 @@ class _PeerTabPageState extends State<PeerTabPage>
     // Always show search, refresh
     List<Widget> actions = [
       const PeerSearchBar(),
+      if (_showKubitAddMenu(model)) _kubitAddMenu(context),
       if (model.currentTab == PeerTabIndex.ab.index)
         _createRefresh(
             index: PeerTabIndex.ab, loading: gFFI.abModel.currentAbLoading),
