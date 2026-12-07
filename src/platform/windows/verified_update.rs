@@ -102,14 +102,15 @@ fn verified_msi_install_commands(msi: &Path, quiet: bool) -> ResultType<String> 
     // The input is already verified and protected, including its parent path.
     // Execute the copy from the protected runner to exclude adjacent untrusted files.
     let source = path_for_cmd_environment(msi)?;
-    // KuBIT: basic UI (progress only). The full UI stops at "files in use" because the running app waits for
-    // msiexec; without it the MSI's TerminateProcesses closes the app and LaunchAppTray starts it again.
-    // MSIRESTARTMANAGERCONTROL=Disable: even with /qb, Restart Manager saw the running app and the service and
-    // asked "a reboot will be required" (PO 2026-12-06, 1.5.3.16 -> .17). The MSI closes them itself.
+    // KuBIT: no MSI UI at all. The running app waits for msiexec, so any UI stops at a dialog about it:
+    // /qb with Restart Manager asked "a reboot will be required" (PO 2026-12-06, 1.5.3.16 -> .17), and /qb without
+    // it asked to close "KuBIT-Remote" (files in use, PO 2026-12-07, 1.5.3.19 -> .23). Silent, the MSI's
+    // TerminateProcesses closes the app and the service, and LaunchAppTray (LAUNCH_TRAY_APP=Y by default) starts
+    // it again. MSIRESTARTMANAGERCONTROL=Disable keeps Restart Manager from scheduling a reboot instead.
     let quiet_args = if quiet {
         " /qn LAUNCH_TRAY_APP=N"
     } else if crate::is_custom_client() {
-        " /qb MSIRESTARTMANAGERCONTROL=Disable"
+        " /qn MSIRESTARTMANAGERCONTROL=Disable"
     } else {
         ""
     };
