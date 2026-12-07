@@ -10,6 +10,12 @@ class CustomClientTest(unittest.TestCase):
         self.assertEqual(config["default-settings"].get("view-style"), "adaptive")
         self.assertNotIn("view-style", config["override-settings"])
 
+    def test_remote_user_can_use_the_whole_window(self):
+        # PO 2026-12-07 (like TeamViewer): connected to a PC, use its KuBIT Remote freely (connect onward, settings).
+        config_path = Path(__file__).with_name("custom-client.json")
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        self.assertEqual(config["default-settings"].get("allow-remote-config-modification"), "Y")
+
 
 if __name__ == "__main__":
     unittest.main()

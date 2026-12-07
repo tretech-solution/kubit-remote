@@ -14,6 +14,7 @@
     "view-style": "adaptive",
     "verification-method": "use-both-passwords",
     "approve-mode": "password",
-    "lock-after-session-end": "Y"
+    "lock-after-session-end": "Y",
+    "allow-remote-config-modification": "Y"
   }
 }
