@@ -430,6 +430,9 @@ class _WidgetOPState extends State<WidgetOP> {
         _invalidateAuthAttempt();
         widget.curOP.value = '';
         widget.cbLogin(authBody as Map<String, dynamic>);
+        // KuBIT (PO 2026-12-07): signed in through the browser, so come back to the front instead of leaving the
+        // user on the "Ready" page (Windows may only flash the taskbar button).
+        unawaited(windowOnTop(null));
         return;
       }
       final stateChanged = _stateMsg != stateMsg || _failedMsg != failedMsg;
