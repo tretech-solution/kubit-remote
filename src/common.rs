@@ -1245,9 +1245,6 @@ pub(crate) fn kubit_is_newer(remote: &str, local: &str) -> bool {
     false
 }
 
-/// KuBIT: GET <api-server>/api/kubit/client-version -> { version, url } of the newest published KuBIT Remote MSI.
-/// A newer version sets the update URL to that public download link (the home page shows a Download card).
-#[tokio::main(flavor = "current_thread")]
 /// KuBIT: the check worked and nothing newer is published ("Your version is up to date" in the status bar).
 fn kubit_report_up_to_date() {
     clear_software_update_url();
@@ -1265,6 +1262,9 @@ fn kubit_report_up_to_date() {
     }
 }
 
+/// KuBIT: GET <api-server>/api/kubit/client-version -> { version, url } of the newest published KuBIT Remote MSI.
+/// A newer version sets the update URL to that public download link (the home page shows a Download card).
+#[tokio::main(flavor = "current_thread")]
 async fn kubit_check_software_update() -> ResultType<()> {
     let api = crate::ui_interface::get_api_server();
     // client-version only announces the Windows MSI (and macOS builds number their own runs: 1.5.3.1 < 1.5.3.19),
