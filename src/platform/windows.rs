@@ -208,6 +208,15 @@ pub fn get_cursor() -> ResultType<Option<u64>> {
             return Err(io::Error::last_os_error().into());
         }
         if ci.flags & CURSOR_SHOWING == 0 {
+            // KuBIT (PO 2026-12-07): a server or VM with no mouse attached hides the pointer for good, and the
+            // client then draws its round placeholder. Send the standard arrow instead; Windows with a mouse that
+            // hides the pointer on purpose (typing, video) still sends none.
+            if GetSystemMetrics(SM_MOUSEPRESENT) == 0 {
+                let arrow = LoadCursorW(std::ptr::null_mut(), IDC_ARROW);
+                if !arrow.is_null() {
+                    return Ok(Some(arrow as _));
+                }
+            }
             Ok(None)
         } else {
             Ok(Some(ci.hCursor as _))
