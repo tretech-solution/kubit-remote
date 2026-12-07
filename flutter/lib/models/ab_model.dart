@@ -1682,7 +1682,8 @@ class Ab extends BaseAb {
 
   @override
   Future<bool> changeSharedPassword(String id, String password) async {
-    if (personal) return false;
+    // KuBIT (PO 2026-12-08, like TeamViewer): the personal book keeps a password too, encrypted on the server.
+    if (personal && !bind.isCustomClient()) return false;
     return await _setPassword({"id": id, "password": password});
   }
 

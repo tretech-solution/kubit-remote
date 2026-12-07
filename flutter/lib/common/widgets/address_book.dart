@@ -534,6 +534,22 @@ class _AddressBookState extends State<AddressBook> {
     final style = TextStyle(fontSize: 14.0);
     String? errorMsg;
     final isCurrentAbShared = !gFFI.abModel.current.isPersonal();
+    // KuBIT (PO 2026-12-08, like TeamViewer's Properties): a password in every book (the personal one keeps it
+    // encrypted on the server too), and tags (TeamViewer's "Group") always, with a new one made right here.
+    final isKubit = bind.isCustomClient();
+    final showPassword = isCurrentAbShared || isKubit;
+    final newTagController = TextEditingController(text: '');
+    final newTags = <String>[];
+    addNewTag() {
+      final name = newTagController.text.trim();
+      newTagController.clear();
+      if (name.isEmpty || name == kUntagged) return;
+      if (!tags.contains(name)) {
+        tags.add(name);
+        newTags.add(name);
+      }
+      if (!selectedTag.contains(name)) selectedTag.add(name);
+    }
 
     gFFI.dialogManager.show((setState, close, context) {
       submit() async {
@@ -557,8 +573,12 @@ class _AddressBookState extends State<AddressBook> {
             return;
           }
           var password = '';
-          if (isCurrentAbShared) {
+          if (showPassword) {
             password = passwordController.text;
+          }
+          addNewTag();
+          if (newTags.isNotEmpty) {
+            await gFFI.abModel.addTags(List.of(newTags));
           }
           String? errMsg2 = await gFFI.abModel.addIdToCurrent(
               id,
@@ -572,6 +592,11 @@ class _AddressBookState extends State<AddressBook> {
               errorMsg = errMsg2;
             });
             return;
+          }
+          // KuBIT: adding to a personal book drops the password, so it is saved right after (encrypted on the server).
+          if (isKubit && !isCurrentAbShared && password.isNotEmpty) {
+            await gFFI.abModel.changeSharedPassword(
+                gFFI.abModel.currentName.value, id, password);
           }
           // final currentPeers
         }
@@ -642,7 +667,7 @@ class _AddressBookState extends State<AddressBook> {
                         ),
                       ).workaroundFreezeLinuxMint()),
                 ),
-                if (isCurrentAbShared)
+                if (showPassword)
                   row(
                       label: Text(
                         translate('Password'),
@@ -689,7 +714,7 @@ class _AddressBookState extends State<AddressBook> {
                         ),
                       ).workaroundFreezeLinuxMint(),
                     )),
-                if (gFFI.abModel.currentAbTags.isNotEmpty)
+                if (gFFI.abModel.currentAbTags.isNotEmpty || isKubit)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -697,7 +722,27 @@ class _AddressBookState extends State<AddressBook> {
                       style: style,
                     ),
                   ).marginOnly(top: 8, bottom: marginBottom),
-                if (gFFI.abModel.currentAbTags.isNotEmpty)
+                if (isKubit)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: newTagController,
+                          decoration: InputDecoration(
+                            hintText: translate('kubit-new-tag'),
+                            isDense: true,
+                          ),
+                          onSubmitted: (_) => setState(addNewTag),
+                        ).workaroundFreezeLinuxMint(),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add),
+                        tooltip: translate('Add Tag'),
+                        onPressed: () => setState(addNewTag),
+                      ),
+                    ],
+                  ).marginOnly(bottom: marginBottom),
+                if (tags.isNotEmpty)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Wrap(

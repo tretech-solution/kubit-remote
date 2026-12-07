@@ -520,7 +520,9 @@ class _PeerCardState extends State<_PeerCard>
 
   bool _shouldBuildPasswordIcon(Peer peer) {
     if (gFFI.peerTabModel.currentTab != PeerTabIndex.ab.index) return false;
-    if (gFFI.abModel.current.isPersonal()) return false;
+    if (gFFI.abModel.current.isPersonal() && !bind.isCustomClient()) {
+      return false;
+    }
     return peer.password.isNotEmpty;
   }
 
@@ -1213,7 +1215,7 @@ class AddressBookPeerCard extends BasePeerCard {
       if (gFFI.abModel.current.isPersonal() && peer.hash.isNotEmpty) {
         menuItems.add(_unrememberPasswordAction(peer.id));
       }
-      if (!gFFI.abModel.current.isPersonal()) {
+      if (!gFFI.abModel.current.isPersonal() || bind.isCustomClient()) {
         menuItems.add(_changeSharedAbPassword());
       }
       if (gFFI.abModel.currentAbTags.isNotEmpty) {
@@ -1282,8 +1284,11 @@ class AddressBookPeerCard extends BasePeerCard {
   MenuEntryBase<String> _changeSharedAbPassword() {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => Text(
-        translate(
-            peer.password.isEmpty ? 'Set shared password' : 'Change Password'),
+        translate(peer.password.isNotEmpty
+            ? 'Change Password'
+            : gFFI.abModel.current.isPersonal()
+                ? 'kubit-set-password'
+                : 'Set shared password'),
         style: style,
       ),
       proc: () {
@@ -1612,6 +1617,14 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
         id: peer.id,
         alias: peer.alias,
       );
+    }
+    // KuBIT (PO 2026-12-08, like TeamViewer): a password saved in the personal book is used too.
+    if (gFFI.abModel.current.isPersonal() &&
+        bind.isCustomClient() &&
+        password.isEmpty &&
+        peer.password.isNotEmpty) {
+      password = peer.password;
+      isSharedPassword = true;
     }
     if (!gFFI.abModel.current.isPersonal()) {
       // KuBIT: a KuBIT Host PC gets this session's password from KuBIT Assist (falls back to the prompt on failure).

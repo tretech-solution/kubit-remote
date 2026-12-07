@@ -2616,9 +2616,11 @@ void setSharedAbPasswordDialog(String abName, Peer peer) {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.key, color: MyTheme.accent),
-          Text(translate(peer.password.isEmpty
-                  ? 'Set shared password'
-                  : 'Change Password'))
+          Text(translate(peer.password.isNotEmpty
+                  ? 'Change Password'
+                  : gFFI.abModel.current.isPersonal()
+                      ? 'kubit-set-password'
+                      : 'Set shared password'))
               .paddingOnly(left: 10),
         ],
       ),
