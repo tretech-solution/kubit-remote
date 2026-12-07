@@ -724,7 +724,7 @@ extension WindowsTargetExt on int {
 const kCheckSoftwareUpdateFinish = 'check_software_update_finish';
 
 // KuBIT Remote: links shown in the client (About page, installer).
-const String kKubitWebsiteUrl = 'https://tretechsolution.com';
+const String kKubitWebsiteUrl = 'https://kubitremote.com';
 const String kKubitPrivacyUrl = 'https://kubitremote.com/privacy';
 // Phase 21.D: self sign-up lives on the website; the login dialog links to it.
 const String kKubitSignUpUrl = 'https://kubitremote.com/signup';
