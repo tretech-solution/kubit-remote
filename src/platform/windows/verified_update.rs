@@ -107,10 +107,12 @@ fn verified_msi_install_commands(msi: &Path, quiet: bool) -> ResultType<String> 
     // it asked to close "KuBIT-Remote" (files in use, PO 2026-12-07, 1.5.3.19 -> .23). Silent, the MSI's
     // TerminateProcesses closes the app and the service, and LaunchAppTray (LAUNCH_TRAY_APP=Y by default) starts
     // it again. MSIRESTARTMANAGERCONTROL=Disable keeps Restart Manager from scheduling a reboot instead.
+    // A verbose log (PO 2026-12-08): the silent update took about 3 minutes (1.5.3.26 -> .27), so each step's time
+    // is kept in %SystemRoot%\Temp\KuBIT-Remote-update.log (overwritten by the next update).
     let quiet_args = if quiet {
         " /qn LAUNCH_TRAY_APP=N"
     } else if crate::is_custom_client() {
-        " /qn MSIRESTARTMANAGERCONTROL=Disable"
+        " /qn MSIRESTARTMANAGERCONTROL=Disable /l*v \"%SystemRoot%\\Temp\\KuBIT-Remote-update.log\""
     } else {
         ""
     };
