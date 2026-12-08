@@ -15,6 +15,7 @@
     "verification-method": "use-both-passwords",
     "approve-mode": "password",
     "lock-after-session-end": "Y",
-    "allow-remote-config-modification": "Y"
+    "allow-remote-config-modification": "Y",
+    "show-monitors-toolbar": "Y"
   }
 }

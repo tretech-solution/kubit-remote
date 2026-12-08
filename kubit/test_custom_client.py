@@ -16,6 +16,12 @@ class CustomClientTest(unittest.TestCase):
         config = json.loads(config_path.read_text(encoding="utf-8"))
         self.assertEqual(config["default-settings"].get("allow-remote-config-modification"), "Y")
 
+    def test_monitors_are_one_click(self):
+        # PO 2026-12-08: switch monitor with one click - the monitor buttons sit on the toolbar, not in a submenu.
+        config_path = Path(__file__).with_name("custom-client.json")
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        self.assertEqual(config["default-settings"].get("show-monitors-toolbar"), "Y")
+
 
 if __name__ == "__main__":
     unittest.main()
