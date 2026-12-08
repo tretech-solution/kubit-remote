@@ -9,10 +9,39 @@ import 'package:url_launcher/url_launcher.dart';
 
 const _eventKeyUpdateMe = 'update-me';
 
+/// KuBIT (PO 2026-12-08): the silent MSI takes a minute or two and shows nothing, so a second "Update now" started a
+/// second msiexec that failed with 1618 (another installation in progress) while the first one succeeded. Only one
+/// install at a time, and a dialog says it is running and that KuBIT Remote reopens by itself.
+bool _kubitInstalling = false;
+
+void _showKubitInstalling() {
+  gFFI.dialogManager.dismissAll();
+  gFFI.dialogManager.show(
+    (setState, close, context) => CustomAlertDialog(
+      title: Text(translate('kubit-installing-update-title')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(translate('kubit-installing-update-tip')),
+          const SizedBox(height: 16),
+          const LinearProgressIndicator(),
+        ],
+      ),
+      actions: [
+        dialogButton('Close', onPressed: close, isOutline: true),
+      ],
+      onCancel: close,
+    ),
+    tag: 'kubit-installing-update',
+  );
+}
+
 Future<void> _handleUpdateMe(
     String releasePageUrl, Map<String, dynamic> evt) async {
   platformFFI.unregisterEventHandler(_eventKeyUpdateMe, _eventKeyUpdateMe);
   if (evt.containsKey('error')) {
+    _kubitInstalling = false;
     _showUpdateError(releasePageUrl, evt['error'] as String);
   }
 }
@@ -72,6 +101,10 @@ Future<void> handleUpdate(String releasePageUrl) async {
 /// KuBIT: the MSI from KuBIT Assist is already verified on the Rust side (hash + size from client-version),
 /// so skip the GitHub release metadata step and go straight to download -> verify -> install.
 void handleKubitUpdate(String downloadUrl) {
+  if (_kubitInstalling) {
+    _showKubitInstalling();
+    return;
+  }
   SimpleWrapper downloadId = SimpleWrapper('');
   SimpleWrapper<VoidCallback> onCanceled = SimpleWrapper(() {});
   gFFI.dialogManager.dismissAll();
@@ -295,6 +328,11 @@ class UpdateProgressState extends State<UpdateProgress> {
       '',
       gFFI.dialogManager,
       onSubmit: () async {
+        if (_kubitInstalling) return;
+        if (bind.isCustomClient()) {
+          _kubitInstalling = true;
+          _showKubitInstalling();
+        }
         debugPrint('Downloaded, update to new version now');
         platformFFI.registerEventHandler(_eventKeyUpdateMe, _eventKeyUpdateMe,
             (evt) => _handleUpdateMe(releasePageUrl, evt),
@@ -302,6 +340,7 @@ class UpdateProgressState extends State<UpdateProgress> {
         try {
           await bind.mainSetCommon(key: 'update-me', value: downloadUrl);
         } catch (error) {
+          _kubitInstalling = false;
           platformFFI.unregisterEventHandler(
               _eventKeyUpdateMe, _eventKeyUpdateMe);
           _showUpdateError(releasePageUrl, error.toString());

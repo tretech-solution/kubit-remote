@@ -837,6 +837,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("kubit-up-to-date", "Ihre Version ist aktuell"),
         ("kubit-new-tag", "Neuer Tag"),
         ("kubit-set-password", "Passwort festlegen"),
+        ("kubit-installing-update-title", "Update wird installiert"),
+        ("kubit-installing-update-tip", "KuBIT Remote installiert die neue Version. Das dauert ein bis zwei Minuten; es schließt und öffnet sich von selbst."),
         ("kubit-add-this-computer", "Diesen Computer hinzufügen"),
         ("kubit-add-remote-computer", "Remote-Computer hinzufügen"),
         ("kubit-login-tip", "Melden Sie sich mit Ihrem KuBIT-Remote-Konto an, um die PCs Ihrer Firma zu sehen."),
