@@ -131,12 +131,30 @@ fn verified_msi_install_commands(msi: &Path, quiet: bool) -> ResultType<String> 
     } else {
         " INSTALLPRINTER=0"
     };
+    // KuBIT: the 1.5.3.28 -> .29 log (PO 2026-12-08) spent 8 of its 8.5 minutes in InstallValidate: 10 DLLs were in
+    // use by 7 of our processes, and for each pair Windows Installer waited on the window title before going on.
+    // The MSI closes them itself, but only later (TerminateProcesses). So they are closed here, before msiexec: the
+    // service is stopped and every process that runs from the install folder ends, whatever its name (the log also
+    // showed "RustDesk" ones). This closes the app that waits on this script too, as TerminateProcesses would.
+    // If msiexec fails, the service is started again, so the PC stays reachable.
+    let (close_app, restart_on_failure) = if !quiet && crate::is_custom_client() {
+        (
+            close_running_app_commands(&app_name),
+            format!(
+                "if not \"%RUSTDESK_MSI_EXIT_CODE%\"==\"0\" net start \"{app_name}\" > nul 2>&1\r\n"
+            ),
+        )
+    } else {
+        (String::new(), String::new())
+    };
     Ok(format!(
         "set \"RUSTDESK_VERIFIED_MSI_SOURCE={source}\"\r\n\
          set \"RUSTDESK_VERIFIED_MSI=%RUSTDESK_OUTPUT_DIR%\\{VERIFIED_MSI_FILENAME}\"\r\n\
          copy /B /Y \"%RUSTDESK_VERIFIED_MSI_SOURCE%\" \"%RUSTDESK_VERIFIED_MSI%\" > nul || exit /b {VERIFIED_UPDATE_COPY_FAILURE_EXIT_CODE}\r\n\
+         {close_app}\
          msiexec.exe /i \"%RUSTDESK_VERIFIED_MSI%\"{quiet_args}{printer_args} REBOOT=ReallySuppress /norestart\r\n\
          set \"RUSTDESK_MSI_EXIT_CODE=%ERRORLEVEL%\"\r\n\
+         {restart_on_failure}\
          if \"%RUSTDESK_MSI_EXIT_CODE%\"==\"{reboot_initiated}\" exit /b {success}\r\n\
          if \"%RUSTDESK_MSI_EXIT_CODE%\"==\"{reboot_required}\" exit /b {success}\r\n\
          exit /b %RUSTDESK_MSI_EXIT_CODE%",
@@ -144,6 +162,36 @@ fn verified_msi_install_commands(msi: &Path, quiet: bool) -> ResultType<String> 
         reboot_initiated = ERROR_SUCCESS_REBOOT_INITIATED.0,
         reboot_required = ERROR_SUCCESS_REBOOT_REQUIRED.0,
     ))
+}
+
+/// KuBIT: commands that stop the service and end every process running from the install folder, so msiexec finds
+/// no file in use. The folder is that of this executable; one with a character that cmd or PowerShell would read
+/// differently is skipped, and only the image-name `taskkill` runs.
+fn close_running_app_commands(app_name: &str) -> String {
+    let mut commands = format!(
+        "net stop \"{app_name}\" > nul 2>&1\r\n\
+         taskkill /F /IM \"{app_name}.exe\" > nul 2>&1\r\n"
+    );
+    let folder = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.to_string_lossy().into_owned()));
+    if let Some(folder) = folder.filter(|f| is_plain_folder(f)) {
+        commands.push_str(&format!(
+            "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -NonInteractive \
+             -Command \"Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -like '{folder}\\*' }} \
+             | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}\" > nul 2>&1\r\n"
+        ));
+    }
+    commands
+}
+
+fn is_plain_folder(folder: &str) -> bool {
+    const SPECIAL: &str = "\"'%!^&|<>`$[]*?";
+    !folder.is_empty()
+        && folder.len() < 260
+        && !folder
+            .chars()
+            .any(|c| c.is_control() || SPECIAL.contains(c))
 }
 
 pub(super) fn install_verified_msi(
