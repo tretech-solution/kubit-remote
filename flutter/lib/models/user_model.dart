@@ -19,6 +19,12 @@ class UserModel {
   final RxString displayName = ''.obs;
   final RxString avatar = ''.obs;
   final RxBool isAdmin = false.obs;
+  // KuBIT: shown in the account menu (title bar).
+  final RxString email = ''.obs;
+  final RxString company = ''.obs;
+  final RxString role = ''.obs;
+  // The groups this person is limited to; empty = sees every PC of the company.
+  final RxList<String> limitedGroups = <String>[].obs;
   final RxString networkError = ''.obs;
   // True when networkError carries a server-reported error rather than a
   // connectivity failure; netWorkErrorWidget hides the network tip then.
@@ -133,6 +139,12 @@ class UserModel {
       userName.value = (userInfo['name'] ?? '').toString();
       displayName.value = (userInfo['display_name'] ?? '').toString();
       avatar.value = (userInfo['avatar'] ?? '').toString();
+      email.value = (userInfo['email'] ?? '').toString();
+      company.value = (userInfo['kubit_company'] ?? '').toString();
+      role.value = (userInfo['kubit_role'] ?? '').toString();
+      final groups = userInfo['kubit_groups'];
+      limitedGroups.value =
+          groups is List ? groups.map((e) => e.toString()).toList() : [];
     }
   }
 
@@ -146,6 +158,10 @@ class UserModel {
     userName.value = '';
     displayName.value = '';
     avatar.value = '';
+    email.value = '';
+    company.value = '';
+    role.value = '';
+    limitedGroups.clear();
   }
 
   _parseAndUpdateUser(UserPayload user) {
@@ -153,6 +169,10 @@ class UserModel {
     displayName.value = user.displayName;
     avatar.value = user.avatar;
     isAdmin.value = user.isAdmin;
+    email.value = user.email;
+    company.value = user.kubitCompany;
+    role.value = user.kubitRole;
+    limitedGroups.value = user.kubitGroups ?? [];
     bind.mainSetLocalOption(key: 'user_info', value: jsonEncode(user));
     if (isWeb) {
       // ugly here, tmp solution

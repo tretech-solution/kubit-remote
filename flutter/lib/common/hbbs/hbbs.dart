@@ -32,6 +32,11 @@ class UserPayload {
   String? verifier;
   UserStatus status;
   bool isAdmin = false;
+  // KuBIT: the account menu shows the company, the role (staff / admin / user)
+  // and, for a person limited to some groups, those groups (null = all PCs).
+  String kubitCompany = '';
+  String kubitRole = '';
+  List<String>? kubitGroups;
 
   UserPayload.fromJson(Map<String, dynamic> json)
       : name = json['name'] ?? '',
@@ -45,13 +50,22 @@ class UserPayload {
             : json['status'] == -1
                 ? UserStatus.kUnverified
                 : UserStatus.kNormal,
-        isAdmin = json['is_admin'] == true;
+        isAdmin = json['is_admin'] == true,
+        kubitCompany = (json['kubit_company'] ?? '').toString(),
+        kubitRole = (json['kubit_role'] ?? '').toString(),
+        kubitGroups = json['kubit_groups'] is List
+            ? (json['kubit_groups'] as List).map((e) => e.toString()).toList()
+            : null;
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> map = {
       'name': name,
       'display_name': displayName,
       'avatar': avatar,
+      'email': email,
+      'kubit_company': kubitCompany,
+      'kubit_role': kubitRole,
+      'kubit_groups': kubitGroups,
       'status': status == UserStatus.kDisabled
           ? 0
           : status == UserStatus.kUnverified

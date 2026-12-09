@@ -150,6 +150,7 @@ class _AddressBookState extends State<AddressBook> {
                 child: Column(
                   children: [
                     _buildAbDropdown(),
+                    _buildLimitedNote(),
                     _buildTagHeader().marginOnly(
                         left: 8.0,
                         right: gFFI.abModel.legacyMode.value ? 8.0 : 0,
@@ -168,6 +169,30 @@ class _AddressBookState extends State<AddressBook> {
             ).marginOnly(right: 12.0)),
         _buildPeersViews()
       ],
+    );
+  }
+
+  /// KuBIT: a person limited to some groups of the company book is told so,
+  /// else an almost empty book looks like a fault (PO 2026-12-09).
+  Widget _buildLimitedNote() {
+    final groups = gFFI.userModel.limitedGroups;
+    if (groups.isEmpty || gFFI.abModel.current.isPersonal()) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: MyTheme.accent.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        'You see only the groups your admin gave you: ${groups.join(', ')}',
+        style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).textTheme.bodyMedium?.color),
+      ),
     );
   }
 
