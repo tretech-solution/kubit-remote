@@ -2630,6 +2630,34 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 /// and cannot be replaced on the customer's PC. The binary itself is code-signed by KuBIT.
 const KUBIT_CUSTOM_CLIENT: &str = include_str!("../kubit/custom-client.json");
 
+/// KuBIT: the desktop view style used to default to "original" (1:1), and every peer file stores
+/// the style it was opened with. So PCs connected before "view-style": "adaptive" became the
+/// default kept opening 1:1 and scrolled whenever the remote screen was larger than the window.
+/// Move them to "adaptive" once; a style chosen after this migration is kept.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn kubit_migrate_view_style() {
+    const DONE: &str = "kubit-view-style-adaptive";
+    const ORIGINAL: &str = "original";
+    const ADAPTIVE: &str = "adaptive";
+    if config::LocalConfig::get_option(DONE) == "Y" {
+        return;
+    }
+    let mut moved = 0;
+    for (id, _, mut peer) in config::PeerConfig::peers(None) {
+        if peer.view_style == ORIGINAL {
+            peer.view_style = ADAPTIVE.to_owned();
+            peer.store(&id);
+            moved += 1;
+        }
+    }
+    let mut user_default = config::UserDefaultConfig::load();
+    if user_default.get(keys::OPTION_VIEW_STYLE) == ORIGINAL {
+        user_default.set(keys::OPTION_VIEW_STYLE.to_owned(), ADAPTIVE.to_owned());
+    }
+    config::LocalConfig::set_option(DONE.to_owned(), "Y".to_owned());
+    log::info!("KuBIT: view style of {} peer(s) moved to adaptive", moved);
+}
+
 pub fn load_custom_client() {
     match serde_json::from_str::<std::collections::HashMap<String, serde_json::Value>>(
         KUBIT_CUSTOM_CLIENT,

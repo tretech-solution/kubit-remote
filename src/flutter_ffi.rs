@@ -53,6 +53,8 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
     } else {
         crate::read_custom_client(custom_client_config);
     }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    crate::common::kubit_migrate_view_style();
     #[cfg(target_os = "android")]
     {
         // flexi_logger can't work when android_logger initialized.
