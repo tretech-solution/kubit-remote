@@ -993,6 +993,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "c2rust-bitfields"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b43c3f07ab0ef604fa6f595aa46ec2f8a22172c975e186f6f5bf9829a3b72c41"
+dependencies = [
+ "c2rust-bitfields-derive",
+]
+
+[[package]]
+name = "c2rust-bitfields-derive"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3cbc102e2597c9744c8bd8c15915d554300601c91a079430d309816b0912545"
+dependencies = [
+ "proc-macro2 1.0.93",
+ "quote 1.0.36",
+ "syn 1.0.109",
+]
+[[package]]
 name = "cacao"
 version = "0.4.0-beta2"
 source = "git+https://github.com/clslaid/cacao?branch=feat/set-file-urls#05e1536b0b43aaae308ec72c0eed703e875b7b95"
@@ -4323,6 +4342,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kubit_vpn"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "wintun",
+]
+[[package]]
 name = "kurbo"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7121,6 +7147,7 @@ dependencies = [
  "jni",
  "kcp-sys",
  "keepawake",
+ "kubit_vpn",
  "lazy_static",
  "libpulse-binding",
  "libpulse-simple-binding",
@@ -10594,6 +10621,18 @@ dependencies = [
  "toml 0.5.11",
 ]
 
+[[package]]
+name = "wintun"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da99be64b5aa3de869c16977994314d0759a698d9a73ab0a5b1d52e2282033ae"
+dependencies = [
+ "c2rust-bitfields",
+ "libloading 0.8.4",
+ "log",
+ "thiserror 1.0.61",
+ "windows-sys 0.52.0",
+]
 [[package]]
 name = "wit-bindgen-rt"
 version = "0.39.0"

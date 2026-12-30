@@ -51,12 +51,13 @@ jobs:
       - name: Test
         shell: pwsh
         run: |
-          cargo test -p kubit_vpn --color never -- --nocapture --test-threads=1 *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/test.log"
+          cargo test --locked -p kubit_vpn --color never -- --nocapture --test-threads=1 *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/test.log"
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             $log = Get-Content "$env:RUNNER_TEMP/test.log"
-            $start = ($log | Select-String -Pattern '^(error|warning: unused|failures:|---- )' | Select-Object -First 1).LineNumber
-            if (-not $start) { $start = [Math]::Max(1, $log.Count - 200) }
+            # Compile errors from the first one on; test failures with the panic before them.
+            $start = ($log | Select-String -Pattern '^error(\[E\d+\])?: (?!test failed)' | Select-Object -First 1).LineNumber
+            if (-not $start) { $start = [Math]::Max(1, $log.Count - 150) }
             $log[($start - 1)..($log.Count - 1)] | Set-Content "$env:RUNNER_TEMP/failure.txt"
             ./.github/scripts/annotate.ps1 -Level error -Title "cargo test" -Path "$env:RUNNER_TEMP/failure.txt"
           } else {

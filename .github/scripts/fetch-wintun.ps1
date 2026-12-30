@@ -9,7 +9,10 @@ $version = '0.14.1'
 $work = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $zip = Join-Path $work "wintun-$version.zip"
 Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-$version.zip" -OutFile $zip
-Write-Output ("wintun-{0}.zip sha256 {1}" -f $version, (Get-FileHash $zip -Algorithm SHA256).Hash)
+$sha256 = '07C256185D6EE3652E09FA55C0B673E2624B565E02C4B9091C79CA7D2F24EF51'
+$actual = (Get-FileHash $zip -Algorithm SHA256).Hash
+if ($actual -ne $sha256) { throw "wintun-$version.zip sha256 $actual, expected $sha256" }
+Write-Output ("wintun-{0}.zip sha256 {1} (pinned)" -f $version, $actual)
 $extracted = Join-Path $work "wintun-$version"
 Expand-Archive -Path $zip -DestinationPath $extracted -Force
 $dll = Join-Path $extracted 'wintun\bin\amd64\wintun.dll'
