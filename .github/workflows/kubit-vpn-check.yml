@@ -10,6 +10,7 @@ on:
       - "libs/kubit_vpn/**"
       - ".github/workflows/kubit-vpn-check.yml"
       - ".github/scripts/fetch-wintun.ps1"
+      - ".github/scripts/annotate.ps1"
   workflow_dispatch:
 
 permissions:
@@ -36,18 +37,40 @@ jobs:
       - name: Fetch the signed wintun.dll
         shell: pwsh
         run: |
-          $dll = & ./.github/scripts/fetch-wintun.ps1 -OutDir "$env:RUNNER_TEMP/wintun-dll" | Select-Object -Last 1
+          ./.github/scripts/fetch-wintun.ps1 -OutDir "$env:RUNNER_TEMP/wintun-dll" | Tee-Object -Variable out
+          $dll = $out | Select-Object -Last 1
+          Write-Output "::notice title=wintun::$(($out | Select-Object -SkipLast 1) -join ' | ')"
           "KUBIT_VPN_WINTUN_DLL=$dll" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       # The runner is thrown away after the job; the test's UDP must reach the new adapter.
       - name: Turn off the runner's firewall
         run: netsh advfirewall set allprofiles state off
 
+      # Failures and the lock diff go out as annotations too: those can be read without
+      # signing in, the job log cannot.
       - name: Test
-        run: cargo test -p kubit_vpn -- --nocapture --test-threads=1
+        shell: pwsh
+        run: |
+          cargo test -p kubit_vpn --color never -- --nocapture --test-threads=1 *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/test.log"
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $log = Get-Content "$env:RUNNER_TEMP/test.log"
+            $start = ($log | Select-String -Pattern '^(error|warning: unused|failures:|---- )' | Select-Object -First 1).LineNumber
+            if (-not $start) { $start = [Math]::Max(1, $log.Count - 200) }
+            $log[($start - 1)..($log.Count - 1)] | Set-Content "$env:RUNNER_TEMP/failure.txt"
+            ./.github/scripts/annotate.ps1 -Level error -Title "cargo test" -Path "$env:RUNNER_TEMP/failure.txt"
+          } else {
+            $log = Get-Content "$env:RUNNER_TEMP/test.log"
+            $log | Select-String -Pattern '^test result:|^running|adapter up|KuBIT|StatsSnapshot' | ForEach-Object { $_.Line } | Set-Content "$env:RUNNER_TEMP/summary.txt"
+            ./.github/scripts/annotate.ps1 -Level notice -Title "cargo test passed" -Path "$env:RUNNER_TEMP/summary.txt" -MaxChunks 1
+          }
+          exit $code
 
       # The client build runs with --locked: the new crate's lock entries are taken from here.
       - name: Cargo.lock changes
         if: always()
-        shell: bash
-        run: git diff -- Cargo.lock
+        shell: pwsh
+        run: |
+          git diff -- Cargo.lock | Set-Content "$env:RUNNER_TEMP/lock.diff"
+          Get-Content "$env:RUNNER_TEMP/lock.diff"
+          ./.github/scripts/annotate.ps1 -Level notice -Title "Cargo.lock diff" -Path "$env:RUNNER_TEMP/lock.diff" -MaxChunks 4

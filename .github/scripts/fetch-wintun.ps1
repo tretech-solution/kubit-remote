@@ -9,7 +9,7 @@ $version = '0.14.1'
 $work = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $zip = Join-Path $work "wintun-$version.zip"
 Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-$version.zip" -OutFile $zip
-Write-Host ("wintun-{0}.zip sha256 {1}" -f $version, (Get-FileHash $zip -Algorithm SHA256).Hash)
+Write-Output ("wintun-{0}.zip sha256 {1}" -f $version, (Get-FileHash $zip -Algorithm SHA256).Hash)
 $extracted = Join-Path $work "wintun-$version"
 Expand-Archive -Path $zip -DestinationPath $extracted -Force
 $dll = Join-Path $extracted 'wintun\bin\amd64\wintun.dll'
@@ -18,7 +18,7 @@ $signer = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { 
 if ($sig.Status -ne 'Valid' -or $signer -notmatch 'WireGuard LLC') {
     throw "wintun.dll is not validly signed by WireGuard LLC: $($sig.Status) '$signer'"
 }
-Write-Host "wintun.dll signed by: $signer"
+Write-Output "wintun.dll signed by: $signer"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Copy-Item $dll $OutDir -Force
 $license = Join-Path $extracted 'wintun\LICENSE.txt'
