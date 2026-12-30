@@ -704,6 +704,31 @@ pub(crate) async fn start_with_listener(postfix: &str, mut incoming: Incoming) {
     }
 }
 
+/// KuBIT VPN: serves the technician window's adapter requests (`server/vpn.rs`) on the
+/// protected `_vpn` pipe, to clients authorized like those of the main pipe (same session,
+/// same executable).
+#[cfg(windows)]
+pub(crate) async fn start_vpn_listener<F, Fut>(serve: F) -> ResultType<()>
+where
+    F: Fn(Connection) -> Fut,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
+    let mut incoming = new_listener(crate::POSTFIX_VPN).await?;
+    while let Some(result) = incoming.next().await {
+        match result {
+            Ok(stream) => {
+                let stream = Connection::new(stream);
+                if !authorize_windows_main_ipc_connection(&stream, crate::POSTFIX_VPN) {
+                    continue;
+                }
+                tokio::spawn(serve(stream));
+            }
+            Err(err) => log::error!("KuBIT VPN pipe: {:?}", err),
+        }
+    }
+    Ok(())
+}
+
 pub async fn new_listener(postfix: &str) -> ResultType<Incoming> {
     let path = Config::ipc_path(postfix);
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -723,7 +748,7 @@ pub async fn new_listener(postfix: &str) -> ResultType<Incoming> {
         {
             if postfix == "_portable_service" {
                 portable_service_listener_security_attributes()
-            } else if is_windows_main_or_service_ipc(postfix) {
+            } else if is_windows_main_or_service_ipc(postfix) || postfix == crate::POSTFIX_VPN {
                 ipc_windows::listener_security_attributes()
             } else {
                 Ok(SecurityAttributes::empty())
@@ -739,7 +764,10 @@ pub async fn new_listener(postfix: &str) -> ResultType<Incoming> {
         Err(err) => {
             log::error!("Failed to set ipc{} security: {}", postfix, err);
             #[cfg(windows)]
-            if postfix == "_portable_service" || is_windows_main_or_service_ipc(postfix) {
+            if postfix == "_portable_service"
+                || is_windows_main_or_service_ipc(postfix)
+                || postfix == crate::POSTFIX_VPN
+            {
                 // Protected endpoints must not start with default ACLs.
                 return Err(err.into());
             }
@@ -1543,7 +1571,7 @@ fn user_main_ipc_server_uid() -> ResultType<u32> {
 
 pub async fn connect(ms_timeout: u64, postfix: &str) -> ResultType<ConnectionTmpl<ConnClient>> {
     #[cfg(windows)]
-    if is_windows_main_or_service_ipc(postfix) {
+    if is_windows_main_or_service_ipc(postfix) || postfix == crate::POSTFIX_VPN {
         return Ok(ConnectionTmpl::new(
             timeout(
                 ms_timeout,

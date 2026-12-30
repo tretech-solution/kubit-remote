@@ -32,6 +32,7 @@ class PortForwardPage extends StatefulWidget {
     this.loginMethod = '',
     required this.tabController,
     required this.isRDP,
+    this.isVpn = false,
     required this.isSharedPassword,
     this.forceRelay,
     this.connToken,
@@ -41,6 +42,8 @@ class PortForwardPage extends StatefulWidget {
   final String loginMethod;
   final DesktopTabController tabController;
   final bool isRDP;
+  // KuBIT VPN (Phase 24.B): this tab runs a VPN session instead of mappings.
+  final bool isVpn;
   final bool? forceRelay;
   final bool? isSharedPassword;
   final String? connToken;
@@ -75,7 +78,8 @@ class _PortForwardPageState extends State<PortForwardPage>
         isSharedPassword: widget.isSharedPassword,
         forceRelay: widget.forceRelay,
         connToken: widget.connToken,
-        isRdp: widget.isRDP);
+        isRdp: widget.isRDP,
+        isVpn: widget.isVpn);
     Get.put<FFI>(_ffi, tag: 'pf_${widget.id}');
     debugPrint("Port forward page init success with id ${widget.id}");
     // Call onSelected in post frame callback, since we cannot guarantee that the callback will not call setState.
@@ -95,6 +99,15 @@ class _PortForwardPageState extends State<PortForwardPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (widget.isVpn) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: _KubitVpnView(
+            ffi: _ffi,
+            id: widget.id,
+            onDisconnect: () => widget.tabController.closeBy(widget.id)),
+      );
+    }
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: FutureBuilder(future: () async {
@@ -357,4 +370,155 @@ class _PortForwardPageState extends State<PortForwardPage>
 
   @override
   bool get wantKeepAlive => true;
+}
+
+/// KuBIT VPN (Phase 24.B): the state of a VPN session, as `vpn_client.rs` reports it.
+class _KubitVpnView extends StatelessWidget {
+  final FFI ffi;
+  final String id;
+  final VoidCallback onDisconnect;
+
+  const _KubitVpnView(
+      {Key? key, required this.ffi, required this.id, required this.onDisconnect})
+      : super(key: key);
+
+  static String _bytes(dynamic v) {
+    final n = (v is num) ? v.toDouble() : double.tryParse('$v') ?? 0;
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var value = n;
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    return unit == 0
+        ? '${value.toInt()} ${units[unit]}'
+        : '${value.toStringAsFixed(1)} ${units[unit]}';
+  }
+
+  String _stateText(String state, String error) {
+    switch (state) {
+      case 'connecting':
+        return translate('Connecting to the remote PC...');
+      case 'waiting':
+        return translate('Starting KuBIT VPN on the remote PC...');
+      case 'adapter':
+        return translate('Starting the VPN adapter on this PC...');
+      case 'connected':
+        return translate('Connected');
+      case 'error':
+        return '${translate('Not connected')}: $error';
+      case 'closed':
+        return translate('Disconnected');
+      default:
+        return translate('Connecting to the remote PC...');
+    }
+  }
+
+  Widget _addressRow(BuildContext context, String label, String ip,
+      {bool copy = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(width: 160, child: Text(label)),
+          SelectableText(ip.isEmpty ? '-' : ip,
+              style: const TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w600)),
+          if (copy && ip.isNotEmpty)
+            IconButton(
+              tooltip: translate('Copy'),
+              icon: const Icon(Icons.copy, size: 18),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: ip));
+                showToast(translate('Copied'));
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final s = ffi.ffiModel.kubitVpn;
+      final state = (s['state'] ?? 'connecting').toString();
+      final error = (s['error'] ?? '').toString();
+      final local = (s['local'] ?? '').toString();
+      final remote = (s['remote'] ?? '').toString();
+      final connected = state == 'connected';
+      final failed = state == 'error' || state == 'closed';
+      final color = connected
+          ? const Color(0xFF007F00)
+          : failed
+              ? Colors.red
+              : MyTheme.accent;
+      return Container(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(connected ? Icons.vpn_lock : Icons.vpn_lock_outlined,
+                  color: color, size: 32),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('KuBIT VPN - $id',
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text(_stateText(state, error),
+                        style: TextStyle(color: color)),
+                  ],
+                ),
+              ),
+              if (!connected && !failed)
+                const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2)),
+            ]),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.background,
+                  border: Border.all(width: 1, color: MyTheme.border)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _addressRow(context, translate('This PC'), local),
+                  _addressRow(context, translate('Remote PC'), remote,
+                      copy: true),
+                  const SizedBox(height: 8),
+                  Text(
+                      '${translate('Sent')}: ${_bytes(s['sent'])}    ${translate('Received')}: ${_bytes(s['received'])}'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (remote.isNotEmpty)
+              Text(
+                translate('kubit-vpn-hint').replaceAll('{remote}', remote),
+                style: TextStyle(color: Theme.of(context).hintColor),
+              ),
+            const Spacer(),
+            Align(
+              alignment: Alignment.centerRight,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.link_off),
+                label: Text(translate('Disconnect')),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: onDisconnect,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
 }

@@ -1030,6 +1030,10 @@ pub fn check_relay_uuid(uuid: &str) -> ResultType<()> {
 }
 
 pub const POSTFIX_SERVICE: &'static str = "_service";
+/// KuBIT VPN (Phase 24.B): the pipe on which the technician's KuBIT Remote window asks the
+/// elevated server process for its VPN adapter. Protected like the main pipe, and its
+/// server must be SYSTEM.
+pub const POSTFIX_VPN: &'static str = "_vpn";
 
 #[inline]
 pub fn is_control_key(evt: &KeyEvent, key: &ControlKey) -> bool {

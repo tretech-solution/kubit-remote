@@ -130,6 +130,8 @@ class FfiModel with ChangeNotifier {
   late final SessionID sessionId;
 
   RxBool waitForImageDialogShow = true.obs;
+  // KuBIT VPN: the latest state of a VPN session (vpn_client.rs), shown by the VPN page.
+  final RxMap<String, dynamic> kubitVpn = <String, dynamic>{}.obs;
   Timer? waitForImageTimer;
   RxBool waitForFirstImage = true.obs;
   bool isRefreshing = false;
@@ -399,6 +401,13 @@ class FfiModel with ChangeNotifier {
         updateBlockInputState(evt, peerId);
       } else if (name == 'update_privacy_mode') {
         updatePrivacyMode(evt, sessionId, peerId);
+      } else if (name == 'kubit_vpn') {
+        try {
+          kubitVpn.assignAll(Map<String, dynamic>.from(
+              jsonDecode(evt['status'].toString()) as Map));
+        } catch (e) {
+          debugPrint('kubit_vpn status: $e');
+        }
       } else if (name == 'show_elevation') {
         final show = evt['show'].toString() == 'true';
         parent.target?.serverModel.setShowElevation(show);
@@ -4115,6 +4124,7 @@ class FFI {
     bool isViewCamera = false,
     bool isPortForward = false,
     bool isRdp = false,
+    bool isVpn = false,
     bool isTerminal = false,
     String? switchUuid,
     String? password,
@@ -4172,6 +4182,10 @@ class FFI {
         connToken: connToken,
         loginMethod: loginMethod,
       );
+      // KuBIT VPN: the port forward session asks for a VPN link instead of mappings.
+      if (isPortForward && isVpn) {
+        bind.sessionSetVpn(sessionId: sessionId);
+      }
     } else if (display != null) {
       if (displays == null) {
         debugPrint(

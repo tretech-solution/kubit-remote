@@ -73,7 +73,7 @@ pub mod input_service {
 mod connection;
 mod login_failure_check;
 pub(crate) mod port_forward_mux;
-mod vpn;
+pub(crate) mod vpn;
 pub mod display_service;
 #[cfg(windows)]
 pub mod portable_service;
@@ -706,6 +706,11 @@ pub async fn start_server(is_server: bool, no_server: bool) {
                     std::process::exit(-1);
                 }
             });
+        }
+        // KuBIT VPN: the technician window of this session asks for its adapter here.
+        #[cfg(windows)]
+        if crate::is_server() && crate::platform::is_root() {
+            vpn::start_controller_pipe();
         }
         // Warm the DRM availability cache before any client connects, so the first connection does
         // not race a cold `_drm` probe and ship an empty display list ("No displays" + retry).

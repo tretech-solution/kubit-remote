@@ -303,5 +303,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("kubit-login-tip", "Sign in with your KuBIT Remote account to see your company's PCs."),
         ("kubit-ab-login-title", "Your company's PCs in one place"),
         ("kubit-ab-login-tip", "Sign in with your KuBIT Remote account to see the shared address book of your company."),
+        ("kubit-vpn-hint", "Reach the remote PC at {remote}: shared folders (\\\\{remote}), Remote Desktop, databases or any other program. Only these two PCs are linked, not the rest of either network."),
     ].iter().cloned().collect();
 }

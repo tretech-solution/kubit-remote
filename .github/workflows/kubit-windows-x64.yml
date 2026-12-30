@@ -141,6 +141,14 @@ jobs:
           # KuBIT: the exe carries the app name (install folder, service, process name).
           mv ./rustdesk/rustdesk.exe "./rustdesk/$env:APP_NAME.exe"
 
+      # KuBIT VPN (Phase 24.D): the Wintun driver DLL, signed by WireGuard LLC and pinned by
+      # hash, ships next to the exe; the MSI and the portable exe take every file of the folder.
+      - name: Add wintun.dll
+        shell: pwsh
+        run: |
+          ./.github/scripts/fetch-wintun.ps1 -OutDir ./rustdesk
+          if (-not (Test-Path ./rustdesk/wintun.dll)) { throw "wintun.dll missing" }
+
       - name: Check reported version
         shell: powershell
         run: |

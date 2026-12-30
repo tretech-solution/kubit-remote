@@ -819,6 +819,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           isTerminal: call.arguments['isTerminal'],
           isTcpTunneling: call.arguments['isTcpTunneling'],
           isRDP: call.arguments['isRDP'],
+          isVpn: call.arguments['isVpn'] == true,
           password: call.arguments['password'],
           forceRelay: call.arguments['forceRelay'],
           connToken: call.arguments['connToken'],

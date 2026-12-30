@@ -1702,6 +1702,9 @@ impl<T: InvokeUiSession> Session<T> {
 }
 
 pub trait InvokeUiSession: Send + Sync + Clone + 'static + Sized + Default {
+    /// KuBIT VPN: the state of a VPN session as JSON (see `vpn_client.rs`). Only the
+    /// Flutter window shows it.
+    fn kubit_vpn_status(&self, _status: &str) {}
     fn set_cursor_data(&self, cd: CursorData);
     fn set_cursor_id(&self, id: String);
     fn set_cursor_position(&self, cp: CursorPosition);
@@ -1983,6 +1986,12 @@ pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
     // token would travel in clear text. Sign-in, address book and audit use the API server, not this token.
     let token = String::new();
     let key = crate::get_key(false).await;
+    // KuBIT VPN: a port forward session that asks for a link instead of mappings.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if handler.is_port_forward() && handler.lc.read().unwrap().kubit_vpn.is_some() {
+        crate::vpn_client::run(handler, receiver, &key, &token).await;
+        return;
+    }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if handler.is_port_forward() {
         handler.lc.write().unwrap().port_forward_mux = crate::port_forward::mux_enabled();

@@ -229,6 +229,7 @@ class RustDeskMultiWindowManager {
     bool? forceRelay,
     String? switchUuid,
     bool? isRDP,
+    bool? isVpn,
     bool? isSharedPassword,
     String? connToken,
   }) async {
@@ -243,6 +244,9 @@ class RustDeskMultiWindowManager {
     }
     if (isRDP != null) {
       params['isRDP'] = isRDP;
+    }
+    if (isVpn != null) {
+      params['isVpn'] = isVpn;
     }
     if (isSharedPassword != null) {
       params['isSharedPassword'] = isSharedPassword;
@@ -339,6 +343,7 @@ class RustDeskMultiWindowManager {
   Future<MultiWindowCallResult> newPortForward(
     String remoteId,
     bool isRDP, {
+    bool isVpn = false,
     String? password,
     String loginMethod = '',
     bool? isSharedPassword,
@@ -354,6 +359,7 @@ class RustDeskMultiWindowManager {
       loginMethod: loginMethod,
       forceRelay: forceRelay,
       isRDP: isRDP,
+      isVpn: isVpn,
       isSharedPassword: isSharedPassword,
       connToken: connToken,
     );

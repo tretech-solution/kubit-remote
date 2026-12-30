@@ -22,12 +22,14 @@ class PortForwardTabPage extends StatefulWidget {
 class _PortForwardTabPageState extends State<PortForwardTabPage> {
   late final DesktopTabController tabController;
   late final bool isRDP;
+  late final bool isVpn;
 
   static const IconData selectedIcon = Icons.forward_sharp;
   static const IconData unselectedIcon = Icons.forward_outlined;
 
   _PortForwardTabPageState(Map<String, dynamic> params) {
     isRDP = params['isRDP'];
+    isVpn = params['isVpn'] == true;
     tabController =
         Get.put(DesktopTabController(tabType: DesktopTabType.portForward));
     tabController.onSelected = (id) {
@@ -38,8 +40,8 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
     tabController.add(TabInfo(
         key: params['id'],
         label: params['id'],
-        selectedIcon: selectedIcon,
-        unselectedIcon: unselectedIcon,
+        selectedIcon: isVpn ? Icons.vpn_lock : selectedIcon,
+        unselectedIcon: isVpn ? Icons.vpn_lock_outlined : unselectedIcon,
         page: PortForwardPage(
           key: ValueKey(params['id']),
           id: params['id'],
@@ -48,6 +50,7 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
           isSharedPassword: params['isSharedPassword'],
           tabController: tabController,
           isRDP: isRDP,
+          isVpn: isVpn,
           forceRelay: params['forceRelay'],
           connToken: params['connToken'],
         )));
@@ -65,6 +68,7 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
         final args = jsonDecode(call.arguments);
         final id = args['id'];
         final isRDP = args['isRDP'];
+        final isVpn = args['isVpn'] == true;
         windowOnTop(windowId());
         if (tabController.state.value.tabs.indexWhere((e) => e.key == id) >=
             0) {
@@ -74,8 +78,8 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
         tabController.add(TabInfo(
             key: id,
             label: id,
-            selectedIcon: selectedIcon,
-            unselectedIcon: unselectedIcon,
+            selectedIcon: isVpn ? Icons.vpn_lock : selectedIcon,
+            unselectedIcon: isVpn ? Icons.vpn_lock_outlined : unselectedIcon,
             page: PortForwardPage(
               key: ValueKey(args['id']),
               id: id,
@@ -83,6 +87,7 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
               loginMethod: args['loginMethod'] ?? '',
               isSharedPassword: args['isSharedPassword'],
               isRDP: isRDP,
+              isVpn: isVpn,
               tabController: tabController,
               forceRelay: args['forceRelay'],
               connToken: args['connToken'],

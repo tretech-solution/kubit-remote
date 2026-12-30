@@ -2840,6 +2840,9 @@ pub struct LoginConfigHandler {
     login_method: login_method::LoginMethod,
     config: PeerConfig,
     pub port_forward: (String, i32),
+    /// KuBIT VPN (Phase 24.B): set on a port forward session that asks for a VPN link
+    /// instead of a mapping; its login carries `Vpn` rather than `PortForward`.
+    pub kubit_vpn: Option<kubit_vpn::Link>,
     /// This login's `multiplex`, filled with `port_forward` under the turn
     /// lock. `port_forward_mux` says whether a mapping probes for the tunnel;
     /// one the probe latched to the raw pipe logs in without asking, so an
@@ -3880,6 +3883,15 @@ impl LoginConfigHandler {
                 ..Default::default()
             }),
             ConnType::VIEW_CAMERA => lr.set_view_camera(Default::default()),
+            ConnType::PORT_FORWARD if self.kubit_vpn.is_some() => {
+                if let Some(link) = self.kubit_vpn {
+                    lr.set_vpn(Vpn {
+                        network: link.network(),
+                        mtu: link.mtu() as u32,
+                        ..Default::default()
+                    });
+                }
+            }
             ConnType::PORT_FORWARD | ConnType::RDP => lr.set_port_forward(PortForward {
                 host: self.port_forward.0.clone(),
                 port: self.port_forward.1,

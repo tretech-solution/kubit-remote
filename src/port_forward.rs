@@ -296,14 +296,14 @@ async fn login_with_hash(
     interface.handle_hash(password, hash, trust, stream).await
 }
 
-type UiLogin = (String, String, String, bool);
+pub(crate) type UiLogin = (String, String, String, bool);
 
 /// This connection's `Hash`. The window's password prompt is broadcast to
 /// every mapping and can reach this one first, so a password typed while
 /// the `Hash` was on its way is kept and answers it now, rather than being
 /// dropped in the hope that the mapping which prompted has already stored
 /// it in the shared handler.
-async fn hash_arrived(
+pub(crate) async fn hash_arrived(
     interface: &impl Interface,
     password: &str,
     hash: Hash,
@@ -325,7 +325,7 @@ async fn hash_arrived(
 
 /// The window's password prompt is broadcast to every mapping; this one
 /// answers it with its own challenge.
-async fn login_from_ui(
+pub(crate) async fn login_from_ui(
     interface: &impl Interface,
     hash: &Hash,
     login: UiLogin,

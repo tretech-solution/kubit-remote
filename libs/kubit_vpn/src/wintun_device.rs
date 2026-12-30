@@ -7,15 +7,26 @@
 use crate::{
     device::TunDevice,
     link::{Link, LINK_PREFIX},
+    tunnel::Side,
 };
 use std::{io, net::Ipv4Addr, path::Path, sync::Arc};
 
-/// Shown in Windows' network connections while a VPN session is open.
-pub const ADAPTER_NAME: &str = "KuBIT VPN";
+/// Shown in Windows' network connections while a VPN session is open. One name and GUID
+/// per side, so a PC can host one link and control another at the same time.
+pub const HOST_ADAPTER_NAME: &str = "KuBIT VPN";
+pub const CONTROLLER_ADAPTER_NAME: &str = "KuBIT VPN (technician)";
 const TUNNEL_TYPE: &str = "KuBIT";
 /// Fixed, so Windows keeps one network profile for the adapter instead of adding
 /// "Network 2", "Network 3" ... for every session.
-const ADAPTER_GUID: u128 = 0x4b75_4249_5456_504e_8a3c_51d2_0e6f_7a91;
+const HOST_ADAPTER_GUID: u128 = 0x4b75_4249_5456_504e_8a3c_51d2_0e6f_7a91;
+const CONTROLLER_ADAPTER_GUID: u128 = 0x4b75_4249_5456_504e_8a3c_51d2_0e6f_7a92;
+
+fn adapter_identity(side: Side) -> (&'static str, u128) {
+    match side {
+        Side::Host => (HOST_ADAPTER_NAME, HOST_ADAPTER_GUID),
+        Side::Controller => (CONTROLLER_ADAPTER_NAME, CONTROLLER_ADAPTER_GUID),
+    }
+}
 /// Bytes of the receive and send rings; a power of two within Wintun's limits.
 const RING_CAPACITY: u32 = 0x40_0000;
 
@@ -25,16 +36,22 @@ pub struct WintunDevice {
 }
 
 impl WintunDevice {
-    /// Loads `dll`, creates the adapter and gives it `local_ip` of `link`. Needs an
-    /// elevated (SYSTEM or administrator) process: the driver and the IP Helper calls both do.
-    pub fn open(dll: &Path, local_ip: Ipv4Addr, link: &Link) -> Result<Self, String> {
+    /// Loads `dll`, creates `side`'s adapter and gives it that side's address of `link`.
+    /// Needs an elevated (SYSTEM or administrator) process: the driver and the IP Helper
+    /// calls both do.
+    pub fn open(dll: &Path, side: Side, link: &Link) -> Result<Self, String> {
+        let (name, guid) = adapter_identity(side);
+        let local_ip: Ipv4Addr = match side {
+            Side::Host => link.host_ip(),
+            Side::Controller => link.controller_ip(),
+        };
         // Unsafe because it loads native code: `dll` is the signed copy in the install
         // folder, which only administrators can write.
         let wintun = unsafe { wintun::load_from_path(dll) }
             .map_err(|e| format!("Cannot load {}: {}", dll.display(), e))?;
-        let adapter = match wintun::Adapter::create(&wintun, ADAPTER_NAME, TUNNEL_TYPE, Some(ADAPTER_GUID)) {
+        let adapter = match wintun::Adapter::create(&wintun, name, TUNNEL_TYPE, Some(guid)) {
             Ok(adapter) => adapter,
-            Err(create) => wintun::Adapter::open(&wintun, ADAPTER_NAME)
+            Err(create) => wintun::Adapter::open(&wintun, name)
                 .map_err(|open| format!("Cannot create the VPN adapter: {} ({})", create, open))?,
         };
         let luid = adapter.get_luid();

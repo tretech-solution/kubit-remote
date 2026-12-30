@@ -1747,6 +1747,22 @@ pub fn main_get_displays() -> SyncReturn<String> {
     SyncReturn(display_info)
 }
 
+/// KuBIT VPN (Phase 24.B): makes a new port forward session ask for a VPN link instead of
+/// mappings. Call between `session_add` and `session_start`. False when there is no such
+/// session or this platform has no KuBIT VPN.
+pub fn session_set_vpn(session_id: SessionID) -> SyncReturn<bool> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+        let mut lc = session.lc.write().unwrap();
+        if lc.conn_type == hbb_common::rendezvous_proto::ConnType::PORT_FORWARD {
+            lc.kubit_vpn = Some(crate::vpn_client::pick_link());
+            return SyncReturn(true);
+        }
+    }
+    let _ = session_id;
+    SyncReturn(false)
+}
+
 pub fn session_add_port_forward(
     session_id: SessionID,
     local_port: i32,

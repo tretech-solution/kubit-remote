@@ -71,8 +71,9 @@ fn host_link_on_a_real_adapter() {
         return;
     };
     let link = Link::nth(4242, 0).unwrap();
-    let device = WintunDevice::open(&dll, link.host_ip(), &link).expect("adapter");
-    eprintln!("adapter up, interface index {:?}", device.interface_index());
+    let device = WintunDevice::open(&dll, Side::Host, &link).expect("adapter");
+    let host_index = device.interface_index();
+    eprintln!("adapter up, interface index {:?}", host_index);
     let (tx, rx) = mpsc::channel::<Vec<Vec<u8>>>();
     let mut tunnel =
         Tunnel::start(link, Side::Host, Arc::new(device), move |b| tx.send(b).is_ok()).unwrap();
@@ -118,6 +119,12 @@ fn host_link_on_a_real_adapter() {
     tunnel.deliver(&[udp(spoofed, host, b"spoofed")]);
     socket.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
     assert!(socket.recv_from(&mut buf).is_err(), "a spoofed packet got through");
+
+    // The technician's adapter is a second one: a PC can host a link and control another.
+    let other = Link::nth(4243, 0).unwrap();
+    let technician = WintunDevice::open(&dll, Side::Controller, &other).expect("technician adapter");
+    assert_ne!(technician.interface_index(), host_index, "one adapter per side");
+    drop(technician);
 
     let stats = tunnel.stats();
     eprintln!("{:?}", stats);

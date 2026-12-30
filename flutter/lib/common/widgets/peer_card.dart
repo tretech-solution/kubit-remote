@@ -595,6 +595,8 @@ abstract class BasePeerCard extends StatelessWidget {
     }
     if (isWindows && peer.platform == kPeerPlatformWindows) {
       menuItems.add(_rdpAction(context, peer.id));
+      // KuBIT VPN (Phase 24.B): Windows to Windows only.
+      menuItems.add(_kubitVpnAction(context));
     }
     menuItems.add(MenuEntryDivider<String>());
     menuItems.add(_requestApprovalAction(context));
@@ -614,6 +616,7 @@ abstract class BasePeerCard extends StatelessWidget {
     bool isRDP = false,
     bool isTerminal = false,
     bool isTerminalRunAsAdmin = false,
+    bool isVpn = false,
     String loginMethod = '',
   }) {
     return MenuEntryButton<String>(
@@ -630,6 +633,7 @@ abstract class BasePeerCard extends StatelessWidget {
           isViewCamera: isViewCamera,
           isTcpTunneling: isTcpTunneling,
           isRDP: isRDP,
+          isVpn: isVpn,
           isTerminal: isTerminal || isTerminalRunAsAdmin,
           loginMethod: loginMethod,
         );
@@ -733,6 +737,15 @@ abstract class BasePeerCard extends StatelessWidget {
       context,
       translate('TCP tunneling'),
       isTcpTunneling: true,
+    );
+  }
+
+  @protected
+  MenuEntryBase<String> _kubitVpnAction(BuildContext context) {
+    return _connectCommonAction(
+      context,
+      translate('KuBIT VPN'),
+      isVpn: true,
     );
   }
 
@@ -1605,6 +1618,7 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
     bool isTcpTunneling = false,
     bool isRDP = false,
     bool isTerminal = false,
+    bool isVpn = false,
     String loginMethod = ''}) async {
   var password = '';
   bool isSharedPassword = false;
@@ -1656,5 +1670,6 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
       isTerminal: isTerminal,
       isViewCamera: isViewCamera,
       isTcpTunneling: isTcpTunneling,
-      isRDP: isRDP);
+      isRDP: isRDP,
+      isVpn: isVpn);
 }

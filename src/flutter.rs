@@ -707,6 +707,10 @@ impl InvokeUiSession for FlutterHandler {
         self.push_event::<&str>("update_privacy_mode", &[], &[]);
     }
 
+    fn kubit_vpn_status(&self, status: &str) {
+        self.push_event("kubit_vpn", &[("status", status)], &[]);
+    }
+
     fn set_permission(&self, name: &str, value: bool) {
         self.push_event("permission", &[(name, &value.to_string())], &[]);
     }

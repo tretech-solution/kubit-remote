@@ -96,7 +96,9 @@ pub(super) async fn connect(path: &str, postfix: &str) -> ResultType<ConnectionC
         }
     };
     // The UI can own the main pipe while an installed service is unavailable.
-    if let Err(error) = ensure_server(&client, config::is_service_ipc_postfix(postfix)) {
+    // The KuBIT VPN pipe creates network adapters, so only the SYSTEM server may answer it.
+    let require_system = config::is_service_ipc_postfix(postfix) || postfix == crate::POSTFIX_VPN;
+    if let Err(error) = ensure_server(&client, require_system) {
         hbb_common::throttled_log!(
             AUTH_LOG_INTERVAL,
             warn,
