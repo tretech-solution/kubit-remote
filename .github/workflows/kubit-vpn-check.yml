@@ -1,0 +1,53 @@
+# KuBIT VPN (Phase 24): the tests of libs/kubit_vpn, including the host side of a link on a
+# real Wintun adapter. Minutes instead of the full client build, so the tunnel code is checked
+# on every change to it.
+name: KuBIT VPN check
+
+on:
+  push:
+    branches: [kubit/main]
+    paths:
+      - "libs/kubit_vpn/**"
+      - ".github/workflows/kubit-vpn-check.yml"
+      - ".github/scripts/fetch-wintun.ps1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The compiler the client is built with (kubit-windows-x64.yml).
+  RUST_VERSION: "1.75"
+
+jobs:
+  test:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+
+      - name: Fetch the signed wintun.dll
+        shell: pwsh
+        run: |
+          $dll = & ./.github/scripts/fetch-wintun.ps1 -OutDir "$env:RUNNER_TEMP/wintun-dll" | Select-Object -Last 1
+          "KUBIT_VPN_WINTUN_DLL=$dll" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      # The runner is thrown away after the job; the test's UDP must reach the new adapter.
+      - name: Turn off the runner's firewall
+        run: netsh advfirewall set allprofiles state off
+
+      - name: Test
+        run: cargo test -p kubit_vpn -- --nocapture --test-threads=1
+
+      # The client build runs with --locked: the new crate's lock entries are taken from here.
+      - name: Cargo.lock changes
+        if: always()
+        shell: bash
+        run: git diff -- Cargo.lock

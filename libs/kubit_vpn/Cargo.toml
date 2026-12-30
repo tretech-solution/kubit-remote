@@ -1,0 +1,16 @@
+[package]
+name = "kubit_vpn"
+version = "0.1.0"
+edition = "2021"
+description = "KuBIT VPN: a point-to-point IPv4 link carried inside a KuBIT Remote connection"
+publish = false
+
+# The tunnel logic (link plan, packet filter, flow control, packet pump) has no
+# platform or protocol dependency, so it is tested on its own. Only the Wintun
+# adapter is Windows code; the connection code turns packets into messages.
+
+[dependencies]
+log = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+wintun = "0.5.1"
