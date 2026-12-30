@@ -1269,6 +1269,11 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
             _OptionCheckBox(
                 context, 'Enable TCP tunneling', kOptionEnableTunnel,
                 enabled: enabled, fakeValue: fakeValue),
+            // KuBIT VPN reaches every open port of this PC, so "Full Access" does not
+            // turn it on: it is its own choice, off until ticked.
+            if (isWindows)
+              _OptionCheckBox(context, 'Allow KuBIT VPN', kOptionAllowVpn,
+                  enabled: enabled),
             _OptionCheckBox(
                 context, 'Enable remote restart', kOptionEnableRemoteRestart,
                 enabled: enabled, fakeValue: fakeValue),

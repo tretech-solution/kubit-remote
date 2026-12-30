@@ -60,6 +60,15 @@ message FileTransfer {
 
 message ViewCamera {}
 
+// KuBIT VPN (Phase 24): a point-to-point IPv4 link carried inside this connection. The
+// controller picks a /30 of 100.96.0.0/12; it is .1 and the controlled PC is .2.
+message Vpn {
+  // First address of the /30, as the number of the dotted quad (100.96.0.4 = 0x64600004).
+  uint32 network = 1;
+  // Largest IP packet either side sends; 0 means the default (1400).
+  uint32 mtu = 2;
+}
+
 message OSLogin {
   string username = 1;
   string password = 2;
@@ -76,6 +85,8 @@ message LoginRequest {
     PortForward port_forward = 8;
     ViewCamera view_camera = 15;
     Terminal terminal = 16;
+    // KuBIT numbers start at 200, away from upstream's.
+    Vpn vpn = 200;
   }
   bool video_ack_required = 9;
   uint64 session_id = 10;
@@ -104,6 +115,8 @@ message Features {
   bool privacy_mode = 1;
   bool terminal = 2;
   bool port_forward_mux = 3;
+  // The controlled side runs a KuBIT VPN link for this connection.
+  bool vpn = 200;
 }
 
 message CodecAbility {
@@ -1002,6 +1015,29 @@ message PortForwardChannel {
   }
 }
 
+// The link is up on the controlled side: its adapter has the .2 address.
+message VpnReady {
+  uint32 network = 1;
+  uint32 mtu = 2;
+  // Bytes the controlled side may have in flight before an ack; the controller uses the same.
+  uint64 window = 3;
+}
+
+// IPv4 packets, in order. Packets past the sender's window are dropped, never queued.
+message VpnPackets { repeated bytes packets = 1; }
+
+// Running total of packet bytes received, dropped ones included.
+message VpnAck { uint64 received = 1; }
+
+// One symmetric message for both directions. `ready` only travels controlled -> controller.
+message VpnFrame {
+  oneof union {
+    VpnReady ready = 1;
+    VpnPackets packets = 2;
+    VpnAck ack = 3;
+  }
+}
+
 message Message {
   oneof union {
     SignedId signed_id = 3;
@@ -1037,5 +1073,7 @@ message Message {
     PortForwardChannel port_forward_channel = 33;
     // Auto Login: the peer types the password only if it is at its logon or lock screen.
     OSLogin os_login = 34;
+    // KuBIT numbers start at 200, away from upstream's.
+    VpnFrame vpn_frame = 200;
   }
 }

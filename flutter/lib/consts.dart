@@ -123,6 +123,10 @@ const String kTerminalClipboardWriteUnconfigured = "";
 const String kTerminalClipboardWriteAllowed = "Y";
 const String kTerminalClipboardWriteDenied = "N";
 const String kOptionEnableTunnel = "enable-tunnel";
+// KuBIT VPN (Phase 24). An `allow-` option: unset means off.
+const String kOptionAllowVpn = "allow-vpn";
+// The connection window's text for a VPN session starts with this (server/vpn.rs cm_label).
+const String kKubitVpnCmPrefix = "VPN ";
 const String kOptionEnableRemoteRestart = "enable-remote-restart";
 const String kOptionEnableBlockInput = "enable-block-input";
 const String kOptionEnablePrivacyMode = "enable-privacy-mode";

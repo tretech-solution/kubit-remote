@@ -72,6 +72,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          git diff -- Cargo.lock | Set-Content "$env:RUNNER_TEMP/lock.diff"
-          Get-Content "$env:RUNNER_TEMP/lock.diff"
+          $diff = git diff -- Cargo.lock | Out-String
+          if ([string]::IsNullOrWhiteSpace($diff)) { Write-Output "Cargo.lock unchanged"; exit 0 }
+          $diff | Set-Content "$env:RUNNER_TEMP/lock.diff"
+          $diff
           ./.github/scripts/annotate.ps1 -Level notice -Title "Cargo.lock diff" -Path "$env:RUNNER_TEMP/lock.diff" -MaxChunks 4

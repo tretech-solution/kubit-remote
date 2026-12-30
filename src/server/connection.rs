@@ -293,6 +293,8 @@ pub enum AuthConnType {
     PortForward,
     ViewCamera,
     Terminal,
+    /// KuBIT VPN (Phase 24).
+    Vpn,
 }
 
 impl AuthConnType {
@@ -303,6 +305,7 @@ impl AuthConnType {
             AuthConnType::PortForward => "port_forward",
             AuthConnType::ViewCamera => "view_camera",
             AuthConnType::Terminal => "terminal",
+            AuthConnType::Vpn => "vpn",
         }
     }
 }
@@ -370,6 +373,10 @@ pub struct Connection {
     port_forward_socket: Option<Framed<TcpStream, BytesCodec>>,
     port_forward_mux: Option<super::port_forward_mux::PortForwardMux>,
     port_forward_address: String,
+    /// KuBIT VPN: the link a VPN login asked for (set when the login is checked) and the
+    /// running link (set once it is authorized).
+    vpn_link: Option<kubit_vpn::Link>,
+    vpn: Option<super::vpn::HostVpn>,
     tx_to_cm: mpsc::UnboundedSender<ipc::Data>,
     authorized: bool,
     // The place among the unauthorized connections; given back at authorization.
@@ -588,6 +595,8 @@ impl Connection {
             port_forward_socket: None,
             port_forward_mux: None,
             port_forward_address: "".to_owned(),
+            vpn_link: None,
+            vpn: None,
             tx_to_cm,
             authorized: false,
             unauthorized_id: Some(unauthorized),
@@ -1847,6 +1856,32 @@ impl Connection {
         }
     }
 
+    /// KuBIT VPN: brings the link up once the login is authorized; a login that cannot get
+    /// its link is refused, so the controller never sees a "connected" VPN without one.
+    async fn start_vpn_if_needed(&mut self) -> bool {
+        if self.vpn.is_some() {
+            return true;
+        }
+        let Some(link) = self.vpn_link else {
+            return true;
+        };
+        // `inner.tx` is set for the connection's whole life, as for the tunnel mux.
+        let Some(tx) = self.inner.tx.clone() else {
+            return false;
+        };
+        match super::vpn::HostVpn::start(link, tx).await {
+            Ok(vpn) => {
+                self.vpn = Some(vpn);
+                true
+            }
+            Err(e) => {
+                log::warn!("KuBIT VPN could not start: {}", e);
+                self.send_login_error(e).await;
+                false
+            }
+        }
+    }
+
     // Returns whether this connection should be kept alive.
     // `true` does not necessarily mean authorization succeeded (e.g. REQUIRE_2FA case).
     async fn send_logon_response_and_keep_alive(&mut self) -> bool {
@@ -1901,6 +1936,9 @@ impl Connection {
         if !self.connect_port_forward_if_needed().await {
             return false;
         }
+        if !self.start_vpn_if_needed().await {
+            return false;
+        }
         if !self.check_trusted_device().await {
             return false;
         }
@@ -1918,6 +1956,9 @@ impl Connection {
             (1, AuthConnType::FileTransfer)
         } else if self.is_port_forward() {
             (2, AuthConnType::PortForward)
+        } else if self.is_vpn() {
+            // KuBIT Assist keeps it as connection type 5 (DirectSession accepts 0..=20).
+            (5, AuthConnType::Vpn)
         } else if self.view_camera {
             (3, AuthConnType::ViewCamera)
         } else if self.terminal {
@@ -2029,9 +2070,10 @@ impl Connection {
             pi.platform_additions = serde_json::to_string(&platform_additions).unwrap_or("".into());
         }
 
-        if self.is_port_forward() {
+        if self.is_port_forward() || self.is_vpn() {
             pi.features = Some(Features {
                 port_forward_mux: self.port_forward_mux.is_some(),
+                vpn: self.vpn.is_some(),
                 ..Default::default()
             })
             .into();
@@ -2042,6 +2084,9 @@ impl Connection {
             }
             msg_out.set_login_response(res);
             self.send(msg_out).await;
+            if let Some(ready) = self.vpn.as_ref().map(|vpn| vpn.ready_message()) {
+                self.send(ready).await;
+            }
             return true;
         }
         #[cfg(target_os = "linux")]
@@ -2251,11 +2296,18 @@ impl Connection {
             && !self.is_port_forward()
             && !self.view_camera
             && !self.terminal
+            && !self.is_vpn()
     }
 
     #[inline]
     fn is_port_forward(&self) -> bool {
         self.port_forward_socket.is_some() || self.port_forward_mux.is_some()
+    }
+
+    /// A KuBIT VPN connection, from the moment its login was checked.
+    #[inline]
+    fn is_vpn(&self) -> bool {
+        self.vpn_link.is_some()
     }
 
     fn try_sub_monitor_services(&mut self) {
@@ -2378,7 +2430,11 @@ impl Connection {
             is_file_transfer: self.file_transfer.is_some(),
             is_view_camera: self.view_camera,
             is_terminal: self.terminal,
-            port_forward: self.port_forward_address.clone(),
+            // The connection window shows a VPN like a tunnel, with both link addresses.
+            port_forward: match self.vpn_link.as_ref() {
+                Some(link) => super::vpn::cm_label(link),
+                None => self.port_forward_address.clone(),
+            },
             peer_id,
             name,
             avatar: self.lr.avatar.clone(),
@@ -2760,6 +2816,7 @@ impl Connection {
         self.view_camera = false;
         self.terminal = false;
         self.port_forward_address.clear();
+        self.vpn_link = None;
         self.terminal_persistent = false;
     }
 
@@ -2810,6 +2867,16 @@ impl Connection {
                 push(&port.to_le_bytes());
                 push(&[*multiplex as u8]);
             }
+            Some(login_request::Union::Vpn(vpn)) => {
+                let Vpn {
+                    network,
+                    mtu,
+                    special_fields: _,
+                } = vpn;
+                push(b"vpn");
+                push(&network.to_le_bytes());
+                push(&mtu.to_le_bytes());
+            }
             // Variants this build does not know execute as remote, so they latch as remote.
             None | Some(_) => push(b"remote"),
         }
@@ -2823,6 +2890,7 @@ impl Connection {
             Some(login_request::Union::ViewCamera(_)) => "view_camera",
             Some(login_request::Union::Terminal(_)) => "terminal",
             Some(login_request::Union::PortForward(_)) => "port_forward",
+            Some(login_request::Union::Vpn(_)) => "vpn",
             _ => "remote",
         }
     }
@@ -2973,6 +3041,14 @@ impl Connection {
                     let (addr, _is_rdp) = Self::normalize_port_forward_target(&mut pf);
                     self.port_forward_address = addr;
                 }
+                Some(login_request::Union::Vpn(vpn)) => match super::vpn::check_login(&vpn) {
+                    Ok(link) => self.vpn_link = Some(link),
+                    Err(e) => {
+                        self.send_login_error(e).await;
+                        sleep(1.).await;
+                        return false;
+                    }
+                },
                 _ => {
                     if !self.check_privacy_mode_on().await {
                         return false;
@@ -2984,6 +3060,7 @@ impl Connection {
                 if self.file_transfer.is_some()
                     || self.terminal
                     || matches!(self.lr.union, Some(login_request::Union::PortForward(_)))
+                    || self.is_vpn()
                 {
                     SEND_TIMEOUT_OTHER
                 } else {
@@ -4121,6 +4198,20 @@ impl Connection {
                     }
                 }
                 Some(message::Union::PortForwardChannel(ch)) => self.handle_port_forward_channel(ch),
+                Some(message::Union::VpnFrame(frame)) => {
+                    let handled = match self.vpn.as_ref() {
+                        Some(vpn) => vpn.handle(frame),
+                        None => {
+                            log::debug!("VPN frame on a connection without a VPN link");
+                            Ok(())
+                        }
+                    };
+                    if let Err(reason) = handled {
+                        self.send_close_reason_no_retry(reason).await;
+                        self.on_close(reason, true).await;
+                        return false;
+                    }
+                }
                 Some(message::Union::TerminalAction(action)) => {
                     #[cfg(not(any(target_os = "android", target_os = "ios")))]
                     allow_err!(self.handle_terminal_action(action).await);
@@ -5340,6 +5431,8 @@ impl Connection {
         if let Some(mut mux) = self.port_forward_mux.take() {
             mux.close_all();
         }
+        // Stops the pump and removes the adapter.
+        self.vpn.take();
     }
 
     // The `reason` should be consistent with `check_if_retry` if not empty
@@ -5840,7 +5933,12 @@ impl Connection {
         match self.authed_conn_type() {
             Some(AuthConnType::ViewCamera) => Self::scoped_view_camera_option(option).0,
             Some(AuthConnType::Terminal) => Self::scoped_terminal_login_option(option).0,
-            Some(AuthConnType::Remote | AuthConnType::FileTransfer | AuthConnType::PortForward)
+            Some(
+                AuthConnType::Remote
+                | AuthConnType::FileTransfer
+                | AuthConnType::PortForward
+                | AuthConnType::Vpn,
+            )
             | None => None,
         }
     }
@@ -5919,7 +6017,7 @@ impl Connection {
             AuthConnType::Remote => (Some(option.clone()), None),
             AuthConnType::ViewCamera => Self::scoped_view_camera_option(option),
             AuthConnType::Terminal => Self::scoped_terminal_login_option(option),
-            AuthConnType::FileTransfer | AuthConnType::PortForward => {
+            AuthConnType::FileTransfer | AuthConnType::PortForward | AuthConnType::Vpn => {
                 let violation = Self::option_has_any_field(option).then_some("login.option");
                 (None, violation)
             }
@@ -5957,7 +6055,9 @@ impl Connection {
                 Self::is_render_broadcast_noop_compat_message(msg)
                     || Self::is_text_clipboard_noop_compat_message(msg)
             }
-            AuthConnType::PortForward => Self::is_render_broadcast_noop_compat_message(msg),
+            AuthConnType::PortForward | AuthConnType::Vpn => {
+                Self::is_render_broadcast_noop_compat_message(msg)
+            }
             AuthConnType::ViewCamera => Self::is_text_clipboard_noop_compat_message(msg),
             _ => false,
         };
@@ -5970,8 +6070,13 @@ impl Connection {
             AuthConnType::PortForward => Self::is_port_forward_scoped_message(msg),
             AuthConnType::ViewCamera => Self::is_view_camera_scoped_message(msg),
             AuthConnType::Terminal => Self::is_terminal_scoped_message(msg),
+            AuthConnType::Vpn => Self::is_vpn_scoped_message(msg),
         };
         (!allowed).then(|| Self::message_family(msg))
+    }
+
+    fn is_vpn_scoped_message(msg: &Message) -> bool {
+        matches!(msg.union.as_ref(), Some(message::Union::VpnFrame(_)))
     }
 
     fn is_render_broadcast_noop_compat_message(msg: &Message) -> bool {
@@ -6199,6 +6304,7 @@ impl Connection {
             Some(message::Union::TerminalAction(_)) => "terminal_action",
             Some(message::Union::TerminalResponse(_)) => "terminal_response",
             Some(message::Union::PortForwardChannel(_)) => "port_forward_channel",
+            Some(message::Union::VpnFrame(_)) => "vpn_frame",
             Some(message::Union::OsLogin(_)) => "os_login",
             Some(message::Union::Misc(misc)) => Self::misc_message_family(misc),
             Some(_) => "message.other",
@@ -6991,7 +7097,8 @@ mod raii {
                 .lock()
                 .unwrap()
                 .iter()
-                .filter(|c| c.conn_type != AuthConnType::PortForward)
+                // Neither shows a screen, so neither picks a Windows session.
+                .filter(|c| c.conn_type != AuthConnType::PortForward && c.conn_type != AuthConnType::Vpn)
                 .count()
         }
 
@@ -7661,6 +7768,30 @@ mod test {
                     (
                         msg(|m| m.set_port_forward_channel(PortForwardChannel::new())),
                         Some("port_forward_channel"),
+                    ),
+                ],
+            ),
+            (
+                // KuBIT VPN carries packets only: no screen, files, tunnel or terminal.
+                AuthConnType::Vpn,
+                vec![
+                    (msg(|m| m.set_vpn_frame(VpnFrame::new())), None),
+                    (misc_msg(|m| m.set_refresh_video(true)), None),
+                    (
+                        msg(|m| m.set_port_forward_channel(PortForwardChannel::new())),
+                        Some("port_forward_channel"),
+                    ),
+                    (
+                        msg(|m| m.set_screenshot_request(ScreenshotRequest::new())),
+                        Some("screenshot_request"),
+                    ),
+                    (
+                        msg(|m| m.set_file_action(FileAction::new())),
+                        Some("file_action"),
+                    ),
+                    (
+                        msg(|m| m.set_terminal_action(TerminalAction::new())),
+                        Some("terminal_action"),
                     ),
                 ],
             ),

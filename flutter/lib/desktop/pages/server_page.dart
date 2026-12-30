@@ -524,7 +524,10 @@ class _CmHeaderState extends State<_CmHeader>
                 if (client.portForward.isNotEmpty)
                   FittedBox(
                     child: Text(
-                      "Port Forward: ${client.portForward}",
+                      // A KuBIT VPN session already reads "VPN <technician> ⇄ <this PC>".
+                      client.portForward.startsWith(kKubitVpnCmPrefix)
+                          ? client.portForward
+                          : "Port Forward: ${client.portForward}",
                       style: TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ),
