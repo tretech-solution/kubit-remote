@@ -14,3 +14,11 @@ log = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 wintun = "0.5.1"
+# The version wintun uses, so there is one copy. Address and MTU go through the IP Helper
+# API (as WireGuard does) instead of netsh.
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+] }

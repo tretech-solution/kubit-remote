@@ -1011,6 +1011,7 @@ dependencies = [
  "quote 1.0.36",
  "syn 1.0.109",
 ]
+
 [[package]]
 name = "cacao"
 version = "0.4.0-beta2"
@@ -4346,8 +4347,10 @@ name = "kubit_vpn"
 version = "0.1.0"
 dependencies = [
  "log",
+ "windows-sys 0.52.0",
  "wintun",
 ]
+
 [[package]]
 name = "kurbo"
 version = "0.9.5"
@@ -10633,6 +10636,7 @@ dependencies = [
  "thiserror 1.0.61",
  "windows-sys 0.52.0",
 ]
+
 [[package]]
 name = "wit-bindgen-rt"
 version = "0.39.0"

@@ -4,7 +4,10 @@
 //! Wintun removes an adapter when the handle of the process that created it closes, so
 //! dropping the device (or the process dying) leaves nothing behind.
 
-use crate::{device::TunDevice, link::Link};
+use crate::{
+    device::TunDevice,
+    link::{Link, LINK_PREFIX},
+};
 use std::{io, net::Ipv4Addr, path::Path, sync::Arc};
 
 /// Shown in Windows' network connections while a VPN session is open.
@@ -23,7 +26,7 @@ pub struct WintunDevice {
 
 impl WintunDevice {
     /// Loads `dll`, creates the adapter and gives it `local_ip` of `link`. Needs an
-    /// elevated (SYSTEM or administrator) process: the driver and `netsh` both do.
+    /// elevated (SYSTEM or administrator) process: the driver and the IP Helper calls both do.
     pub fn open(dll: &Path, local_ip: Ipv4Addr, link: &Link) -> Result<Self, String> {
         // Unsafe because it loads native code: `dll` is the signed copy in the install
         // folder, which only administrators can write.
@@ -34,14 +37,10 @@ impl WintunDevice {
             Err(create) => wintun::Adapter::open(&wintun, ADAPTER_NAME)
                 .map_err(|open| format!("Cannot create the VPN adapter: {} ({})", create, open))?,
         };
-        adapter
-            .set_address(local_ip)
+        let luid = adapter.get_luid();
+        ip_helper::add_address(&luid, local_ip, LINK_PREFIX as u8)
             .map_err(|e| format!("Cannot set the VPN address: {}", e))?;
-        adapter
-            .set_netmask(link.netmask())
-            .map_err(|e| format!("Cannot set the VPN netmask: {}", e))?;
-        adapter
-            .set_mtu(link.mtu() as usize)
+        ip_helper::set_mtu(&luid, link.mtu() as u32)
             .map_err(|e| format!("Cannot set the VPN MTU: {}", e))?;
         let session = adapter
             .start_session(RING_CAPACITY)
@@ -55,6 +54,72 @@ impl WintunDevice {
     /// The Windows interface index, for firewall rules and diagnostics.
     pub fn interface_index(&self) -> Option<u32> {
         self.adapter.get_adapter_index().ok()
+    }
+}
+
+/// The adapter's IPv4 configuration through the IP Helper API, as WireGuard does it:
+/// no netsh process, no quoting of the adapter name, and a Win32 error code on failure.
+mod ip_helper {
+    use std::net::Ipv4Addr;
+    use windows_sys::Win32::{
+        NetworkManagement::{
+            IpHelper::{
+                CreateUnicastIpAddressEntry, GetIpInterfaceEntry, InitializeIpInterfaceEntry,
+                InitializeUnicastIpAddressEntry, SetIpInterfaceEntry, MIB_IPINTERFACE_ROW,
+                MIB_UNICASTIPADDRESS_ROW,
+            },
+            Ndis::NET_LUID_LH,
+        },
+        Networking::WinSock::AF_INET,
+    };
+
+    const NO_ERROR: u32 = 0;
+    const ERROR_OBJECT_ALREADY_EXISTS: u32 = 5010;
+    /// `IpDadStatePreferred`: usable at once, without duplicate address detection, which
+    /// has nothing to detect on a point-to-point link.
+    const DAD_STATE_PREFERRED: i32 = 4;
+
+    fn check(what: &str, code: u32) -> Result<(), String> {
+        if code == NO_ERROR {
+            Ok(())
+        } else {
+            Err(format!("{} failed with Win32 error {}", what, code))
+        }
+    }
+
+    pub fn add_address(luid: &NET_LUID_LH, ip: Ipv4Addr, prefix: u8) -> Result<(), String> {
+        // Safety: the row is a plain C struct initialized by the API before it is filled in;
+        // the union fields written are the IPv4 ones that `si_family` selects.
+        unsafe {
+            let mut row: MIB_UNICASTIPADDRESS_ROW = std::mem::zeroed();
+            InitializeUnicastIpAddressEntry(&mut row);
+            row.InterfaceLuid = *luid;
+            row.Address.si_family = AF_INET;
+            row.Address.Ipv4.sin_family = AF_INET;
+            row.Address.Ipv4.sin_addr.S_un.S_addr = u32::from_ne_bytes(ip.octets());
+            row.OnLinkPrefixLength = prefix;
+            row.DadState = DAD_STATE_PREFERRED as _;
+            match CreateUnicastIpAddressEntry(&row) as u32 {
+                // A reused adapter may still have it.
+                ERROR_OBJECT_ALREADY_EXISTS => Ok(()),
+                code => check("CreateUnicastIpAddressEntry", code),
+            }
+        }
+    }
+
+    pub fn set_mtu(luid: &NET_LUID_LH, mtu: u32) -> Result<(), String> {
+        // Safety: as above; the row is read back from the system before one field changes.
+        unsafe {
+            let mut row: MIB_IPINTERFACE_ROW = std::mem::zeroed();
+            InitializeIpInterfaceEntry(&mut row);
+            row.Family = AF_INET;
+            row.InterfaceLuid = *luid;
+            check("GetIpInterfaceEntry", GetIpInterfaceEntry(&mut row) as u32)?;
+            row.NlMtu = mtu;
+            // Must be 0 for IPv4, or SetIpInterfaceEntry rejects the row.
+            row.SitePrefixLength = 0;
+            check("SetIpInterfaceEntry", SetIpInterfaceEntry(&mut row) as u32)
+        }
     }
 }
 
